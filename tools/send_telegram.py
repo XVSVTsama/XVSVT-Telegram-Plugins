@@ -106,9 +106,16 @@ def post(token, method, fields, files):
             print(f"Telegram rate limit; retrying in {wait}s", file=sys.stderr)
             time.sleep(wait)
             continue
-        raise SystemExit(
-            f"Telegram {method} failed: {result.get('error_code')} {result.get('description', '')}".strip()
-        )
+        code = result.get("error_code")
+        desc = result.get("description", "")
+        hint = ""
+        if code in (401, 404):
+            hint = " (bot token invalid: check the TELEGRAM_BOT_TOKEN secret against BotFather's current token)"
+        elif code == 400 and "chat not found" in desc:
+            hint = " (check the TELEGRAM_CHAT_ID secret)"
+        elif code == 403:
+            hint = " (check that the bot is an administrator of the target channel)"
+        raise SystemExit(f"Telegram {method} failed: {code} {desc}{hint}".strip())
 
 
 def main():
@@ -134,8 +141,8 @@ def main():
             print(f"batch {i}/{len(batches)}: {', '.join(os.path.basename(p) for p in batch)}"
                   + ("  [with caption]" if i == len(batches) else ""))
         return
-    token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
-    chat_id = os.environ.get("TELEGRAM_CHAT_ID", "")
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
     if not token or not chat_id:
         raise SystemExit("TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID must be set")
     for i, batch in enumerate(batches):
