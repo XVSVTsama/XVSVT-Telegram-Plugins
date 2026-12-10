@@ -35,7 +35,7 @@ Auto Chat Translate — 让 Telegram 的“翻译为 xx”变成真·自动翻�
 
 __id__ = "auto_chat_translate"
 __name__ = "自动翻译 Auto Chat Translate"
-__description__ = "检测到“翻译为…”时自动开启整聊翻译；资料页简介自动翻译（译文原位显示，可切回原文）。插件记录、开发者日志、翻译来源查看，界面支持中/俄/英/波斯语。零 Hook。"
+__description__ = "检测到“翻译为…”时自动开启整聊翻译；资料页简介自动翻译（译文原位显示，可切原文）。插件记录、开发者日志、翻译来源，界面支持中/俄/英/波斯语。零 Hook。"
 __author__ = "@XVSVT"
 __version__ = "1.9.9"
 __min_version__ = "11.12.0"

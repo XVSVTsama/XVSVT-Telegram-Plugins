@@ -3,7 +3,7 @@
 ## 1.9.9 · 2026-12-10 · 150.0 KB
 ```text
 Optimization: Plugin display name (__name__) is now bilingual (自动翻译 Auto Chat Translate), like all other plugins
- · Description shortened slightly to stay under the 150,000-byte client size limit (149,998 B)
+ · Description shortened slightly to stay under the 150,000-byte client size limit (149,989 B locally; CI Python builds 2 B larger)
 ```
 
 ## 1.9.8 · 2026-11-11 · 150.0 KB
