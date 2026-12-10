@@ -3,12 +3,19 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to (re)send to Telegram"
+        required: true
+        type: string
 
 permissions:
   contents: write
 
 jobs:
   release:
+    if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     env:
       TAG: ${{ github.ref_name }}
@@ -43,3 +50,31 @@ jobs:
           gh release create "$TAG"
           dist/*.plugin release/SHA256SUMS release/SHA256SUMS.sig
           --title "$TAG" --notes-file notes.md --verify-tag
+      - name: Send the plugins to the Telegram channel
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python3 tools/send_telegram.py "$TAG" notes.md dist/*.plugin
+
+  telegram-resend:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download the release plugins and notes
+        run: |
+          gh release download "$TAG" --pattern '*.plugin' --dir dist
+          gh release view "$TAG" --json body --jq .body > notes.md
+      - name: Send the plugins to the Telegram channel
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python3 tools/send_telegram.py "$TAG" notes.md dist/*.plugin
