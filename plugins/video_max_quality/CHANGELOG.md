@@ -1,5 +1,14 @@
 # 媒体传输增强 Media Transfer Enhancer Changelog
 
+## 0.4.4 · 2026-12-10 · 21.6 KB
+
+```text
+Optimization: Added channel credit for Don't kill the download! [fixed] author @itNotMax (@MaxExteraPlugins, as requested; permission received, no license)
+ · Original author @shareui credited without separate inquiry, per @itNotMax
+```
+
+Credits only; functional code is identical to 0.4.3. Not yet tested on a device.
+
 ## 0.4.3 · 2026-12-10 · 21.5 KB
 
 ```text

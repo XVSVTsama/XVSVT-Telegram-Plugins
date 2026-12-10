@@ -1,8 +1,8 @@
 # 媒体传输增强 Media Transfer Enhancer
 
-版本 **0.4.3** · id `video_max_quality` · 作者 @XVSVT
+版本 **0.4.4** · id `video_max_quality` · 作者 @XVSVT
 
-> **开发中，未全部真机验证。** 0.4.0 在真机上确认了「视频最高画质」和上传进度显示生效；下载防中断、降级拦截和唤醒锁还没有真机触发记录；0.4.1–0.4.3 尚未真机测试（0.4.2、0.4.3 只改了署名和许可声明，功能与 0.4.1 相同）。
+> **开发中，未全部真机验证。** 0.4.0 在真机上确认了「视频最高画质」和上传进度显示生效；下载防中断、降级拦截和唤醒锁还没有真机触发记录；0.4.1–0.4.4 尚未真机测试（0.4.2–0.4.4 只改了署名和许可声明，功能与 0.4.1 相同）。
 
 视频直接发送用最高画质；下载显示速度和剩余时间；离开聊天不中断文件下载。
 
@@ -28,9 +28,9 @@
 本插件合并并改写了以下两个第三方插件：
 
 - [Download Speed & ETA](https://github.com/Nedomyzekant/extera-plugins/tree/main/plugins/download_eta) 1.0.0（download_eta），作者 [@Nedomyzekant](https://t.me/Nedomyzekant)，仓库 [Nedomyzekant/extera-plugins](https://github.com/Nedomyzekant/extera-plugins)，MIT 许可（Copyright (c) 2026 Nedomyzekant，全文见 [LICENSE-download_eta](LICENSE-download_eta)），已获作者同意收录
-- Don't kill the download! [fixed] 1.10（shareui_dkta_fixed），作者 @itNotMax，原版作者 @shareui
+- Don't kill the download! [fixed] 1.10（shareui_dkta_fixed），作者 @itNotMax（频道 [@MaxExteraPlugins](https://t.me/MaxExteraPlugins)），原版作者 @shareui，无许可证，已获作者同意发布改写版
 
-Don't kill the download! 上游原文件没有许可证声明。如果上游作者对收录有任何意见，请提 Issue。
+Don't kill the download! 没有许可证，已获作者 @itNotMax 同意发布改写版并按其要求标注频道，原版作者 @shareui 未单独询问。如果上游作者对收录有任何意见，请提 Issue。
 
 ## 更新记录
 
