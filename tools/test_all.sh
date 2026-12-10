@@ -7,7 +7,8 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 fail=0
 for id in auto_chat_translate jump_to_latest visual_privacy storage_tuner video_max_quality; do
   echo "=== $id"
-  bash "$ROOT/plugins/$id/tests/run_all.sh" "$ROOT/dist/$id.plugin" || fail=1
+  f="$ROOT/dist/$id.plugin"; [ -f "$f" ] || f="$ROOT/dist/held/$id.plugin"
+  bash "$ROOT/plugins/$id/tests/run_all.sh" "$f" || fail=1
 done
 [ $fail -eq 0 ] && echo "ALL TESTS PASSED" || echo "SOME TESTS FAILED"
 exit $fail

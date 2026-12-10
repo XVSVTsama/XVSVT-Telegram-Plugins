@@ -1,0 +1,3 @@
+# Plugins listed here are built and tested, but left out of releases for now.
+# They are built into dist/held/ and are not in release/SHA256SUMS. One plugin id per line.
+video_max_quality

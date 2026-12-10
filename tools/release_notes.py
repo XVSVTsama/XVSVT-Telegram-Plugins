@@ -6,7 +6,7 @@ import ast, os, re, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
-from build_all import PLUGINS, source  # noqa: E402
+from build_all import PLUGINS, held, source  # noqa: E402
 
 
 def meta(pid):
@@ -33,7 +33,8 @@ def main():
             old = {}
     out = [f"## XVSVT Telegram Plugins {tag}", "", "| Plugin | Version | Changed |", "|---|---|---|"]
     changed = []
-    for pid in sorted(PLUGINS):
+    hold = held()
+    for pid in sorted(set(PLUGINS) - hold):
         name, ver = meta(pid)
         f = f"{pid}.plugin"
         ch = old.get(f) != now.get(f)
@@ -45,6 +46,8 @@ def main():
         m = re.search(r"^## .*?(?=^## |\Z)", log, re.S | re.M)
         if m:
             out += ["", f"### {meta(pid)[0]}", "", m.group(0).strip().replace("## ", "", 1)]
+    if hold:
+        out += ["", "Not in this release (source is in the repository): " + ", ".join(f"{meta(p)[0]} (`{p}`)" for p in sorted(hold))]
     out += ["", "Verify: download every asset into one folder, then run `bash tools/verify.sh --files <folder>` from a clone of this repository. See README for details."]
     print("\n".join(out))
 

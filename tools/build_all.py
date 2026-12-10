@@ -12,6 +12,9 @@ whitespace compacted; an AST comparison guarantees the logic is unchanged):
   storage_tuner                       : concatenate src/p*.py in order, then strip() + minify()
   video_max_quality                   : copied unchanged (the source is the release file)
 
+Plugins listed in release/HOLD are built into dist/held/ and left out of
+dist/SHA256SUMS, so they are tested but not released.
+
 Output depends only on the source files and the Python tokenizer, so use the
 pinned Python version (see README, "Reproducible build").
 """
@@ -32,6 +35,17 @@ PLUGINS = {
     "video_max_quality": (["video_max_quality.py"], "copy"),
 }
 LIMIT = 150000  # client size limit for a release .plugin, in bytes
+
+
+def held():
+    path = os.path.join(ROOT, "release", "HOLD")
+    if not os.path.exists(path):
+        return set()
+    ids = {l.strip() for l in open(path, encoding="utf-8") if l.strip() and not l.lstrip().startswith("#")}
+    unknown = ids - set(PLUGINS)
+    if unknown:
+        sys.exit(f"release/HOLD names unknown plugins: {sorted(unknown)}")
+    return ids
 
 
 def source(pid):
@@ -65,14 +79,25 @@ def main():
             sys.exit(msg.replace("warning", "error"))
         print(msg, file=sys.stderr)
     dist = os.path.join(ROOT, "dist")
-    os.makedirs(dist, exist_ok=True)
+    hold = held()
+    os.makedirs(os.path.join(dist, "held"), exist_ok=True)
+    for name in os.listdir(dist):
+        if name.endswith(".plugin"):
+            os.remove(os.path.join(dist, name))
+    for name in os.listdir(os.path.join(dist, "held")):
+        os.remove(os.path.join(dist, "held", name))
     lines = []
     for pid in sorted(PLUGINS):
         data = build(pid)
         name = f"{pid}.plugin"
+        h = hashlib.sha256(data).hexdigest()
+        if pid in hold:
+            with open(os.path.join(dist, "held", name), "wb") as f:
+                f.write(data)
+            print(f"{name}: {len(data)} B  sha256 {h}  (held, not released)")
+            continue
         with open(os.path.join(dist, name), "wb") as f:
             f.write(data)
-        h = hashlib.sha256(data).hexdigest()
         lines.append(f"{h}  {name}\n")
         print(f"{name}: {len(data)} B  sha256 {h}")
     with open(os.path.join(dist, "SHA256SUMS"), "w", encoding="ascii", newline="\n") as f:
@@ -81,7 +106,7 @@ def main():
         want = open(os.path.join(ROOT, "release", "SHA256SUMS"), encoding="ascii").read()
         if want != "".join(lines):
             sys.exit("MISMATCH: dist/SHA256SUMS differs from release/SHA256SUMS")
-        print("OK: all plugins match release/SHA256SUMS byte for byte")
+        print("OK: all released plugins match release/SHA256SUMS byte for byte")
 
 
 if __name__ == "__main__":

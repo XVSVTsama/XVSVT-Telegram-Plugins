@@ -47,9 +47,9 @@
 | [自动到底 Jump To Latest](plugins/jump_to_latest/) | 0.5.5 | 打开聊天直接到最新消息，未读 @ 与回复显示在置顶栏 |
 | [视觉隐私保护 Visual Privacy](plugins/visual_privacy/) | 0.1.5 | 指定范围内的照片、视频、GIF 自动盖上剧透遮罩，只改本机显示 |
 | [储存细化 Storage Tuner](plugins/storage_tuner/) | 0.2.19 | 在原生「存储使用情况」页补上精确缓存上限、自定义保留时长和自动清理 |
-| [媒体传输增强](plugins/video_max_quality/) | 0.4.2 | 视频直接发送用最高画质，传输显示速度和剩余时间，离开聊天不中断下载（开发中，未全部真机验证；合并了两个第三方插件，见 [致谢](#acknowledgments)） |
+| [媒体传输增强](plugins/video_max_quality/) | 0.4.2 | 视频直接发送用最高画质，传输显示速度和剩余时间，离开聊天不中断下载（开发中，未全部真机验证；合并了两个第三方插件，见 [致谢](#acknowledgments)；暂未进入 Release） |
 
-下载：[Releases](https://github.com/XVSVTsama/XVSVT-Telegram-Plugins/releases)。每次发行一次性包含全部插件、`SHA256SUMS` 和它的签名 `SHA256SUMS.sig`。
+下载：[Releases](https://github.com/XVSVTsama/XVSVT-Telegram-Plugins/releases)。每次发行一次性包含全部已发行插件、`SHA256SUMS` 和它的签名 `SHA256SUMS.sig`。列在 `release/HOLD` 里的插件只公开源码、参与构建和测试，暂不进入 Release。
 
 <a id="layout"></a>
 
@@ -68,6 +68,7 @@ tools/test_all.sh        对 dist/ 里的构建结果跑全部离线测试
 tools/verify.sh          验证签名并复现构建
 tools/make_release.sh    维护者用：准备一次签名发行
 release/SHA256SUMS       最近一次发行的哈希（发行时附 SHA256SUMS.sig）
+release/HOLD             暂不发行的插件 id（构建到 dist/held/，不进 SHA256SUMS）
 keys/allowed_signers     用于验证的签名公钥
 ```
 
@@ -143,7 +144,7 @@ git -c gpg.ssh.allowedSignersFile=keys/allowed_signers log --show-signature -1
 
 1. 维护者在本地 `main` 上运行 `bash tools/make_release.sh vYYYY.MM.DD`（同一天再发用 `vYYYY.MM.DD.2`）：从源码构建、跑测试、写入 `release/SHA256SUMS`、用签名密钥生成 `release/SHA256SUMS.sig`、提交签名的发行提交，并打签名 tag。
 2. 推送 `main` 和该 tag。
-3. GitHub Actions（`.github/workflows/release.yml`）收到 tag 后：用仓库里的 `keys/allowed_signers` 验证 tag 签名和 `SHA256SUMS.sig` → 从源码重新构建 → 核对哈希一致 → 跑测试 → 一次性创建一个 Release，附全部插件、`SHA256SUMS`、`SHA256SUMS.sig`，说明里汇总各插件版本和本次 CHANGELOG。任何一步失败都不会发布。
+3. GitHub Actions（`.github/workflows/release.yml`）收到 tag 后：用仓库里的 `keys/allowed_signers` 验证 tag 签名和 `SHA256SUMS.sig` → 从源码重新构建 → 核对哈希一致 → 跑测试 → 一次性创建一个 Release，附全部已发行插件（不含 `release/HOLD` 里的）、`SHA256SUMS`、`SHA256SUMS.sig`，说明里汇总各插件版本和本次 CHANGELOG。任何一步失败都不会发布。
 
 <a id="contributing"></a>
 

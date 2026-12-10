@@ -21,7 +21,7 @@
 
 ## 安装
 
-从仓库的 [Releases](https://github.com/XVSVTsama/XVSVT-Telegram-Plugins/releases) 下载 `video_max_quality.plugin`，在支持插件的 Telegram 客户端中打开安装。
+暂未进入 Release（在等上游作者回复）。需要试用可以按主 README 从源码构建，产物在 `dist/held/video_max_quality.plugin`，在支持插件的 Telegram 客户端中打开安装。
 
 ## 源码与测试
 
