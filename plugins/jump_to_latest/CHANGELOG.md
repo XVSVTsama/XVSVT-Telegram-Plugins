@@ -1,5 +1,10 @@
 # 自动到底 Jump To Latest Changelog
 
+## 0.5.6 · 2026-12-10 · 144.4 KB
+```text
+Optimization: Plugin display name (__name__) is now bilingual (自动到底 Jump To Latest), like all other plugins
+```
+
 ## 0.5.5 · 2026-11-11 · 144.4 KB
 ```text
 Feature: Effective scope split into categories with sub-items

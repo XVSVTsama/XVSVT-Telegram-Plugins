@@ -1,5 +1,5 @@
 """
-媒体传输增强 0.4.5 by @XVSVT（依据 exteraless b6659fcb8）
+媒体传输增强 0.4.6 by @XVSVT（依据 exteraless b6659fcb8）
 1 视频：相册直接发送用原分辨率原码率（>3840 缩到 3840）
 2 进度：显示速度和剩余时间
 3 后台：拦截文件的自动取消和降优先级；可选唤醒锁
@@ -32,10 +32,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 """
 __id__ = "video_max_quality"
-__name__ = "媒体传输增强"
+__name__ = "媒体传输增强 Media Transfer Enhancer"
 __description__ = "视频直接发送用最高画质；下载显示速度和剩余时间；离开聊天不中断文件下载。"
 __author__ = "@XVSVT"
-__version__ = "0.4.5"
+__version__ = "0.4.6"
 __min_version__ = "11.12.0"
 # messages.send：仅因 Hook 的类名 SendMessagesHelper，插件不发消息
 __permissions__ = ["hooks", "messages.send"]

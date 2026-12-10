@@ -1,8 +1,6 @@
 # 媒体传输增强 Media Transfer Enhancer
 
-版本 **0.4.5** · id `video_max_quality` · 作者 @XVSVT
-
-> **开发中，未全部真机验证。** 0.4.0 在真机上确认了「视频最高画质」和上传进度显示生效；下载防中断、降级拦截和唤醒锁还没有真机触发记录；0.4.1–0.4.5 尚未真机测试（0.4.2–0.4.5 只改了署名和许可声明，功能与 0.4.1 相同）。
+版本 **0.4.6** · id `video_max_quality` · 作者 @XVSVT
 
 视频直接发送用最高画质；下载显示速度和剩余时间；离开聊天不中断文件下载。
 
@@ -16,7 +14,7 @@
 
 ## 安装
 
-暂未进入 Release（在等上游作者回复）。需要试用可以按根目录 README 从源码构建，产物在 `dist/held/video_max_quality.plugin`，在支持插件的 Telegram 客户端中打开安装。最低客户端版本 11.12.0。
+从仓库的 [Releases](https://github.com/XVSVTsama/XVSVT-Telegram-Plugins/releases) 下载 `video_max_quality.plugin`，在支持插件的 Telegram 客户端中打开安装。最低客户端版本 11.12.0。
 
 ## 源码与测试
 

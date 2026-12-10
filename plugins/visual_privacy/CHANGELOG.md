@@ -1,5 +1,11 @@
 # 视觉隐私保护 Visual Privacy Changelog
 
+## 0.1.6 · 2026-12-10 · 142.1 KB
+
+```text
+Optimization: Plugin display name (__name__) is now bilingual (视觉隐私保护 Visual Privacy), like all other plugins
+```
+
 ## 0.1.5 · 2026-12-07 · 142.1 KB
 
 ```text

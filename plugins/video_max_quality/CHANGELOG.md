@@ -1,5 +1,14 @@
 # 媒体传输增强 Media Transfer Enhancer Changelog
 
+## 0.4.6 · 2026-12-10 · 21.6 KB
+
+```text
+Optimization: Plugin display name (__name__) is now bilingual (媒体传输增强 Media Transfer Enhancer), like all other plugins
+ · Device verification completed; in-development notes removed and the release hold lifted
+```
+
+Name and documentation only; functional code is identical to 0.4.5.
+
 ## 0.4.5 · 2026-12-10 · 21.6 KB
 
 ```text

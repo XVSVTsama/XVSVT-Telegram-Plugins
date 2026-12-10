@@ -446,7 +446,7 @@ bind(mo); chk("edit hold: rebind within 3 s does not re-mark", mo.sp is False)
 NOW[0] += 3.5; run_later()
 chk("edit hold: after 3 s chat refreshed and re-marked", mo.sp is True)
 chk("edit log: header with version/module/#id and branch lines",
-    any("v0.1.5 [HOOK] #e" in l and "EDIT_RESTORE" in l for l in P._logs) and any("└ hold:" in l for l in P._logs)
+    any("v0.1.6 [HOOK] #e" in l and "EDIT_RESTORE" in l for l in P._logs) and any("└ hold:" in l for l in P._logs)
     and any("├ arg9:" in l for l in P._logs))
 p = edit(mo, a9=True, photo=Item())
 chk("edit with replaced media: spoiler restored, args[9] kept (editor's choice)", mo.sp is False and p.args[9] is True)
@@ -1408,7 +1408,7 @@ chk("i18n (0.1.2): new / updated keys in zh/ru/en/fa, distinct per language (GIF
     all(all(k in T[l] for l in T) for k in newk4) and all(len({T[l][k] for l in T}) == 4 for k in newk4 if k != "k_gif"))
 chk("i18n (0.1.2): placeholders format in 4 languages", all(T[l][k].format(n=1, date="a", ts="b") for l in T for k in newk4))
 chk("logs (0.1.2): no dialog / sender names in the whole log", not any(n in logs() for n in ("Alice", "Bob", "Team chat", "Photo channel", "News channel")))
-chk("version 0.1.5", ns["__version__"] == "0.1.5" and "v0.1.5 [" in logs())
+chk("version 0.1.6", ns["__version__"] == "0.1.6" and "v0.1.6 [" in logs())
 P.on_plugin_unload()
 
 # ================================================================ 29. 0.1.3：按类型细分（类型 / 发送者 / 时间范围）
@@ -1625,7 +1625,7 @@ mode("groups", 3); inp("groups", "d", "3"); mode("secret", 5); inp("secret", "fr
 r = P._report()
 chk("report settings snapshot includes per-type switches, senders and time ranges",
     "scope=saved:on/any private:on[noncontacts]/any secret:on[peer]/exact(202601010000-) groups:on[peer]/d3 "
-    "channels:off[peer]/any bots:off[peer]/any" in r and "v0.1.5" in r)
+    "channels:off[peer]/any bots:off[peer]/any" in r and "v0.1.6" in r)
 chk("load log line has the new snapshot", "scope=saved:on/any" in logs())
 # ---- 界面：主设置页摘要、_fix_rows（两端）
 chk("main scope row summary shows time limits", P._scope_summary() == "收藏夹、私聊（非联系人）、私密聊天（对方 · … ~ …）、群组（对方 · 3 天内）"
@@ -2058,7 +2058,7 @@ chk("0.1.5 index: same mid in two chats kept apart", P._marks.bd == {2: ((0, 3),
 fresh()
 r = P._report()
 chk("0.1.5 report: hooks line has +badge=1 badge=on icon and index; snapshot has badge_on", "hooks=4+badge=1" in r
-    and "badge=on" in r and "badge_icon=msg_mini_lock2" in r and "badge_index=0" in r and "badge_on=True" in r and "v0.1.5" in r)
+    and "badge=on" in r and "badge_icon=msg_mini_lock2" in r and "badge_index=0" in r and "badge_on=True" in r and "v0.1.6" in r)
 chk("0.1.5 i18n: badge strings in zh/ru/en/fa, distinct", all(all(k in T[l] for l in T) for k in ("badge_on", "badge_on_sub"))
     and all(len({T[l][k] for l in T}) == 4 for k in ("badge_on", "badge_on_sub")))
 outs = []

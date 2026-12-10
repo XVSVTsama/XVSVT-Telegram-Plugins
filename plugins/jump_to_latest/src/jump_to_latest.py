@@ -27,10 +27,10 @@ Jump To Latest：打开聊天直接到最新消息；未读 @ 与回复显示在
 """
 
 __id__ = "jump_to_latest"
-__name__ = "Jump To Latest"
+__name__ = "自动到底 Jump To Latest"
 __description__ = "打开聊天直接到最新消息；未读 @ 与回复显示在置顶栏，没有置顶时生成本地置顶栏。零 Hook，不联网。"
 __author__ = "@XVSVT"
-__version__ = "0.5.5"
+__version__ = "0.5.6"
 __min_version__ = "11.12.0"
 __permissions__ = ["messages.read"]
 

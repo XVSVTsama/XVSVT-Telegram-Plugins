@@ -1,5 +1,11 @@
 # 储存细化 Storage Tuner Changelog
 
+## 0.2.20 · 2026-12-10 · 148.0 KB
+
+```text
+Optimization: Plugin display name (__name__) is now bilingual (储存细化 Storage Tuner), like all other plugins
+```
+
 ## 0.2.19 · 2026-12-09 · 148.0 KB
 
 ```text

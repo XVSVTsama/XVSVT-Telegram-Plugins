@@ -37,10 +37,10 @@ Visual Privacy（视觉隐私保护）— 把聊天里的照片、视频、GIF �
 """
 
 __id__ = "visual_privacy"
-__name__ = "Visual Privacy"
+__name__ = "视觉隐私保护 Visual Privacy"
 __description__ = "视觉隐私保护：把指定范围内的照片、视频、GIF 显示为剧透遮罩，点按才看得到。只改本机显示，编辑/重发前自动还原。界面支持中/俄/英/波斯语。"
 __author__ = "@XVSVT"
-__version__ = "0.1.5"
+__version__ = "0.1.6"
 __min_version__ = "11.12.0"
 # exteraless 权限模型：hooks（Xposed Hook）+ messages.read（读消息对象、监听 NotificationCenter）
 # + messages.send：只为拿到 SendMessagesHelper 类来 Hook 编辑 / 重发、在发出前还原插件加的遮罩
