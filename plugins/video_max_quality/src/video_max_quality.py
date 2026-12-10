@@ -1,17 +1,41 @@
 """
-媒体传输增强 0.4.2 by @XVSVT（依据 exteraless b6659fcb8）
+媒体传输增强 0.4.3 by @XVSVT（依据 exteraless b6659fcb8）
 1 视频：相册直接发送用原分辨率原码率（>3840 缩到 3840）
 2 进度：显示速度和剩余时间
 3 后台：拦截文件的自动取消和降优先级；可选唤醒锁
-致谢（2、3 改写自，上游原文件无许可证声明）：
-- Download Speed & ETA 1.0.0（download_eta）@Nedomyzekant
-- Don't kill the download! [fixed] 1.10（shareui_dkta_fixed）@itNotMax，原版 @shareui
+致谢（2、3 改写自）：
+- Download Speed & ETA 1.0.0（download_eta）作者 @Nedomyzekant（https://t.me/Nedomyzekant），仓库 https://github.com/Nedomyzekant/extera-plugins ，MIT 许可（声明见文末）
+- Don't kill the download! [fixed] 1.10（shareui_dkta_fixed）@itNotMax，原版 @shareui；上游原文件无许可证声明
+
+Download Speed & ETA 许可声明：
+
+MIT License
+
+Copyright (c) 2026 Nedomyzekant
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 """
 __id__ = "video_max_quality"
 __name__ = "媒体传输增强"
 __description__ = "视频直接发送用最高画质；下载显示速度和剩余时间；离开聊天不中断文件下载。"
 __author__ = "@XVSVT"
-__version__ = "0.4.2"
+__version__ = "0.4.3"
 __min_version__ = "11.12.0"
 # messages.send：仅因 Hook 的类名 SendMessagesHelper，插件不发消息
 __permissions__ = ["hooks", "messages.send"]

@@ -1,5 +1,14 @@
 # Changelog · 媒体传输增强 video_max_quality
 
+## 0.4.3 · 2026-12-10 · 21.5 KB
+
+```text
+Optimization: Added MIT license notice and links for Download Speed & ETA (author permission received)
+ · No-license note now applies to Don't kill the download! only
+```
+
+Credits and license notice only; functional code is identical to 0.4.2. Not yet tested on a device.
+
 ## 0.4.2 · 2026-12-10 · 20.3 KB
 
 ```text

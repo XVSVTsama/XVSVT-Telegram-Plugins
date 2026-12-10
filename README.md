@@ -47,7 +47,7 @@
 | [自动到底 Jump To Latest](plugins/jump_to_latest/) | 0.5.5 | 打开聊天直接到最新消息，未读 @ 与回复显示在置顶栏 |
 | [视觉隐私保护 Visual Privacy](plugins/visual_privacy/) | 0.1.5 | 指定范围内的照片、视频、GIF 自动盖上剧透遮罩，只改本机显示 |
 | [储存细化 Storage Tuner](plugins/storage_tuner/) | 0.2.19 | 在原生「存储使用情况」页补上精确缓存上限、自定义保留时长和自动清理 |
-| [媒体传输增强](plugins/video_max_quality/) | 0.4.2 | 视频直接发送用最高画质，传输显示速度和剩余时间，离开聊天不中断下载（开发中，未全部真机验证；合并了两个第三方插件，见 [致谢](#acknowledgments)；暂未进入 Release） |
+| [媒体传输增强](plugins/video_max_quality/) | 0.4.3 | 视频直接发送用最高画质，传输显示速度和剩余时间，离开聊天不中断下载（开发中，未全部真机验证；合并了两个第三方插件，见 [致谢](#acknowledgments)；暂未进入 Release） |
 
 下载：[Releases](https://github.com/XVSVTsama/XVSVT-Telegram-Plugins/releases)。每次发行一次性包含全部已发行插件、`SHA256SUMS` 和它的签名 `SHA256SUMS.sig`。列在 `release/HOLD` 里的插件只公开源码、参与构建和测试，暂不进入 Release。
 
@@ -168,10 +168,10 @@ git -c gpg.ssh.allowedSignersFile=keys/allowed_signers log --show-signature -1
 
 ### 第三方插件
 
-- Download Speed & ETA 1.0.0（`download_eta`），作者 @Nedomyzekant
+- [Download Speed & ETA](https://github.com/Nedomyzekant/extera-plugins/tree/main/plugins/download_eta) 1.0.0（`download_eta`），作者 [@Nedomyzekant](https://t.me/Nedomyzekant)，仓库 [Nedomyzekant/extera-plugins](https://github.com/Nedomyzekant/extera-plugins)，MIT 许可，已获作者同意收录
 - Don't kill the download! [fixed] 1.10（`shareui_dkta_fixed`），作者 @itNotMax，原版作者 [@shareui](https://github.com/shareui)
 
-以上两个插件已合并改写进 [媒体传输增强](plugins/video_max_quality/)。上游原文件没有许可证声明；如果上游作者对收录有任何意见，请提 Issue，收到后会处理。
+以上两个插件已合并改写进 [媒体传输增强](plugins/video_max_quality/)。Download Speed & ETA 的 MIT 许可全文见 [LICENSE-download_eta](plugins/video_max_quality/LICENSE-download_eta)；Don't kill the download! 上游原文件没有许可证声明。如果上游作者对收录有任何意见，请提 Issue，收到后会处理。
 
 <a id="star-history"></a>
 
