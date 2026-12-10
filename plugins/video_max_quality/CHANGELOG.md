@@ -1,5 +1,14 @@
 # Changelog · 媒体传输增强 video_max_quality
 
+## 0.4.2 · 2026-12-10 · 20.3 KB
+
+```text
+Optimization: Added upstream author credits to the file header (Download Speed & ETA 1.0.0 by @Nedomyzekant; Don't kill the download! [fixed] 1.10 by @itNotMax, original by @shareui; upstream files carry no license notice)
+ · Header docstring now shows the current version and author; hook-level notes shortened to keep the file near 20 KB
+```
+
+Credits only; functional code is identical to 0.4.1. Not yet tested on a device.
+
 ## 0.4.1 · 2026-12-10 · 20.3 KB
 
 ```text

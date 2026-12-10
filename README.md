@@ -1,4 +1,43 @@
-# XVSVT Telegram Plugins
+<p align="center">
+  <img src="https://github.com/XVSVTsama.png" alt="XVSVTsama" width="120" />
+</p>
+
+<h1 align="center">XVSVT Telegram Plugins</h1>
+
+<p align="center">
+  <strong>自用</strong> · Telegram 客户端插件 · 可复现构建 · 签名发行
+</p>
+
+<p align="center">
+  <a href="https://github.com/XVSVTsama/XVSVT-Telegram-Plugins/commits/main"><img src="https://img.shields.io/github/last-commit/XVSVTsama/XVSVT-Telegram-Plugins?style=flat-square&label=Last%20Commit&color=informational" alt="Last Commit"></a>
+  <a href="https://github.com/XVSVTsama/XVSVT-Telegram-Plugins"><img src="https://img.shields.io/github/repo-size/XVSVTsama/XVSVT-Telegram-Plugins?style=flat-square&label=Repo%20Size&color=informational" alt="Repo Size"></a>
+  <a href="https://github.com/XVSVTsama/XVSVT-Telegram-Plugins/stargazers"><img src="https://img.shields.io/github/stars/XVSVTsama/XVSVT-Telegram-Plugins?style=flat-square&label=Stars&color=informational" alt="Stars"></a>
+  <a href="https://github.com/XVSVTsama"><img src="https://img.shields.io/badge/XVSVTsama-Homepage-informational?style=flat-square" alt="Homepage"></a>
+</p>
+
+<p align="center">
+  <a href="tools/build_all.py"><img src="https://img.shields.io/badge/Python-%E6%9E%84%E5%BB%BA%E8%84%9A%E6%9C%AC-yellow?style=flat-square&logo=python&logoColor=white" alt="Python"></a>
+  <a href="https://github.com/XVSVTsama/XVSVT-Telegram-Plugins/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/XVSVTsama/XVSVT-Telegram-Plugins/ci.yml?branch=main&style=flat-square&label=CI&color=informational" alt="CI"></a>
+  <a href="https://github.com/XVSVTsama/XVSVT-Telegram-Plugins/releases"><img src="https://img.shields.io/github/v/release/XVSVTsama/XVSVT-Telegram-Plugins?style=flat-square&label=Release&color=informational" alt="Release"></a>
+</p>
+
+<p align="center">
+  <a href="#plugins">插件</a> ·
+  <a href="#layout">目录</a> ·
+  <a href="#build">复现构建</a> ·
+  <a href="#verify">验证签名</a> ·
+  <a href="#release">发行流程</a> ·
+  <a href="#contributing">贡献</a> ·
+  <a href="#acknowledgments">致谢</a> ·
+  <a href="#star-history">Star History</a> ·
+  <a href="#disclaimer">免责声明</a>
+</p>
+
+---
+
+<a id="plugins"></a>
+
+## 🧩 插件
 
 @XVSVT 开发的 Telegram 客户端插件。源码、构建脚本和测试全部公开，发布文件可以从源码逐字节复现，发行由签名保护。
 
@@ -8,11 +47,17 @@
 | [自动到底 Jump To Latest](plugins/jump_to_latest/) | 0.5.5 | 打开聊天直接到最新消息，未读 @ 与回复显示在置顶栏 |
 | [视觉隐私保护 Visual Privacy](plugins/visual_privacy/) | 0.1.5 | 指定范围内的照片、视频、GIF 自动盖上剧透遮罩，只改本机显示 |
 | [储存细化 Storage Tuner](plugins/storage_tuner/) | 0.2.19 | 在原生「存储使用情况」页补上精确缓存上限、自定义保留时长和自动清理 |
-| [媒体传输增强](plugins/video_max_quality/) | 0.4.1 | 视频直接发送用最高画质，传输显示速度和剩余时间，离开聊天不中断下载（开发中，未全部真机验证；合并了两个第三方插件，见其 README 致谢） |
+| [媒体传输增强](plugins/video_max_quality/) | 0.4.2 | 视频直接发送用最高画质，传输显示速度和剩余时间，离开聊天不中断下载（开发中，未全部真机验证；合并了两个第三方插件，见 [致谢](#acknowledgments)） |
 
 下载：[Releases](https://github.com/XVSVTsama/XVSVT-Telegram-Plugins/releases)。每次发行一次性包含全部插件、`SHA256SUMS` 和它的签名 `SHA256SUMS.sig`。
 
-## 目录
+<a id="layout"></a>
+
+<br>
+
+<h2 align="center">📁 目录</h2>
+
+<br>
 
 ```
 plugins/<id>/src/        可读源码
@@ -26,7 +71,13 @@ release/SHA256SUMS       最近一次发行的哈希（发行时附 SHA256SUMS.s
 keys/allowed_signers     用于验证的签名公钥
 ```
 
-## 如何复现构建
+<a id="build"></a>
+
+<br>
+
+<h2 align="center">🛠️ 复现构建</h2>
+
+<br>
 
 需要 Python 3.12（已固定；3.13 实测结果相同），不需要任何第三方依赖。
 
@@ -46,7 +97,13 @@ python3 tools/build_all.py --check
 bash tools/test_all.sh
 ```
 
-## 如何验证签名
+<a id="verify"></a>
+
+<br>
+
+<h2 align="center">🔏 验证签名</h2>
+
+<br>
 
 所有提交、tag 和发行的 `SHA256SUMS` 都由同一把 SSH 密钥签名：
 
@@ -76,14 +133,62 @@ sha256sum -c SHA256SUMS
 git -c gpg.ssh.allowedSignersFile=keys/allowed_signers log --show-signature -1
 ```
 
-## 发行流程
+<a id="release"></a>
+
+<br>
+
+<h2 align="center">🚀 发行流程</h2>
+
+<br>
 
 1. 维护者在本地 `main` 上运行 `bash tools/make_release.sh vYYYY.MM.DD`（同一天再发用 `vYYYY.MM.DD.2`）：从源码构建、跑测试、写入 `release/SHA256SUMS`、用签名密钥生成 `release/SHA256SUMS.sig`、提交签名的发行提交，并打签名 tag。
 2. 推送 `main` 和该 tag。
 3. GitHub Actions（`.github/workflows/release.yml`）收到 tag 后：用仓库里的 `keys/allowed_signers` 验证 tag 签名和 `SHA256SUMS.sig` → 从源码重新构建 → 核对哈希一致 → 跑测试 → 一次性创建一个 Release，附全部插件、`SHA256SUMS`、`SHA256SUMS.sig`，说明里汇总各插件版本和本次 CHANGELOG。任何一步失败都不会发布。
 
-## 贡献
+<a id="contributing"></a>
 
-见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+<br>
 
-作者：@XVSVT
+<h2 align="center">🤝 贡献</h2>
+
+<br>
+
+欢迎提 Issue 和 Pull Request，规则见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+<a id="acknowledgments"></a>
+
+<br>
+
+<h2 align="center">🙏 致谢</h2>
+
+<br>
+
+以下列出本仓库插件合并、改写或参考的第三方项目；引用不代表这些项目与本仓库存在合作或背书关系。
+
+### 第三方插件
+
+- Download Speed & ETA 1.0.0（`download_eta`），作者 @Nedomyzekant
+- Don't kill the download! [fixed] 1.10（`shareui_dkta_fixed`），作者 @itNotMax，原版作者 [@shareui](https://github.com/shareui)
+
+以上两个插件已合并改写进 [媒体传输增强](plugins/video_max_quality/)。上游原文件没有许可证声明；如果上游作者对收录有任何意见，请提 Issue，收到后会处理。
+
+<a id="star-history"></a>
+
+<br>
+
+<h2 align="center">⭐ Star History</h2>
+
+<br>
+
+[![Star History Chart](https://api.star-history.com/svg?repos=XVSVTsama/XVSVT-Telegram-Plugins&type=Date)](https://star-history.com/#XVSVTsama/XVSVT-Telegram-Plugins&Date)
+
+<a id="disclaimer"></a>
+
+<br>
+
+<h2 align="center">⚠️ 免责声明</h2>
+
+<br>
+
+1. 本仓库的插件设计并非完美，或可能有代码质量问题，也不一定适合所有客户端与版本；标注「开发中」的插件未全部真机验证。
+2. 使用者应自行评估使用、修改或传播本仓库内容所涉及的风险，并遵守所在地区适用的法律法规与 Telegram 的服务条款。因使用本仓库内容产生的后果，由使用者自行承担。
