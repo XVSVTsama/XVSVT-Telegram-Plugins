@@ -29,6 +29,19 @@ def strip(src):
             continue
         toks.append(t)
     src3 = tokenize.untokenize(toks)
+    # 确定性规范化：untokenize 对行尾续行符前空格的处理随 Python 补丁版本而变
+    # （3.12.3 吃掉、3.12.16 保留），统一去掉字符串外续行符前的空格，
+    # 保证不同补丁版本构建逐字节一致。多行字符串内的行不动。
+    str_rows = set()
+    for t in tokenize.generate_tokens(io.StringIO(src3).readline):
+        if t.type == tokenize.STRING and t.start[0] != t.end[0]:
+            str_rows.update(range(t.start[0], t.end[0] + 1))
+    norm = []
+    for i, line in enumerate(src3.splitlines(), 1):
+        if i not in str_rows and line.rstrip().endswith("\\"):
+            line = line.rstrip()[:-1].rstrip() + "\\"
+        norm.append(line)
+    src3 = "\n".join(norm) + "\n"
     # 去行尾空白、空行；缩进 4 空格 -> 1 个制表符（只处理代码行开头，字符串续行不动）
     final, in_str = [], False
     for line in src3.splitlines():
