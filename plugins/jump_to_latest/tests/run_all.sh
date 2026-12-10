@@ -8,6 +8,6 @@ cd "$HERE"
 fail=0
 out=$(python3 mock_jtl_test.py "$PLUG" 2>&1 | tail -1); echo "mock_jtl_test: $out"
 case "$out" in *FAIL*|*Traceback*|*Error*) fail=1;; esac
-if [ -n "${2:-}" ]; then r=$(python3 compat_jtl.py "$2" exteraless "$PLUG" 2>/dev/null | tail -1); echo "$r"; echo "$r" | grep -q "PASS" || fail=1; fi
-if [ -n "${3:-}" ]; then r=$(python3 compat_jtl.py "$3" NagramXF "$PLUG" 2>/dev/null | tail -1); echo "$r"; echo "$r" | grep -q "PASS" || fail=1; fi
+if [ -n "${2:-}" ]; then r=$(python3 compat_jtl_test.py "$2" exteraless "$PLUG" 2>/dev/null | tail -1); echo "$r"; echo "$r" | grep -q "PASS" || fail=1; fi
+if [ -n "${3:-}" ]; then r=$(python3 compat_jtl_test.py "$3" NagramXF "$PLUG" 2>/dev/null | tail -1); echo "$r"; echo "$r" | grep -q "PASS" || fail=1; fi
 exit $fail

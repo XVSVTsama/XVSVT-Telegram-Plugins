@@ -2,7 +2,7 @@
 java 层用通用假对象替代，检查 import、元数据、类/函数签名、设置页结构、事件处理是否报错。"""
 import sys, os, types, ast, inspect, traceback, importlib
 SDK = sys.argv[1]; NAME = sys.argv[2]
-PLUG = sys.argv[3] if len(sys.argv)>3 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "auto_chat_translate.plugin")
+PLUG = sys.argv[3] if len(sys.argv)>3 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "auto_chat_translate.py")
 
 class Fake:
     def __init__(s, n="J"): s._n = n

@@ -1,4 +1,4 @@
-"""Visual Privacy 版兼容测试：复制自 plugins/auto_chat_translate/tests/compat/compat_test.py（第 1-4 节原样），第 5 节换成本插件的入口，
+"""Visual Privacy 版兼容测试：复制自 plugins/auto_chat_translate/tests/compat_act_test.py（第 1-4 节原样），第 5 节换成本插件的入口，
 另加 hook_method / unhook_method 在真实 SDK 上的调用签名检查。原脚本未改动。"""
 import sys, types, ast, inspect, traceback, importlib
 SDK = sys.argv[1]; NAME = sys.argv[2]

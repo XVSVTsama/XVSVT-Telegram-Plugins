@@ -1,4 +1,4 @@
-# Storage Tuner Changelog
+# 储存细化 Storage Tuner Changelog
 
 ## 0.2.19 · 2026-12-09 · 148.0 KB
 

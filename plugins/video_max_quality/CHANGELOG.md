@@ -1,4 +1,4 @@
-# Changelog · 媒体传输增强 video_max_quality
+# 媒体传输增强 Media Transfer Enhancer Changelog
 
 ## 0.4.3 · 2026-12-10 · 21.5 KB
 
@@ -50,6 +50,14 @@ Optimization: Rewritten to 4,916 B (was 12,777 B)
  · Removed the one-time restore of 0.2.0 preview defaults
 ```
 
-## 0.2.x and earlier
+## 0.2.1 · 2026-12-10 · 12.8 KB
 
-Details not recorded (0.2.0 13,104 B and 0.2.1 12,777 B, both 2026-12-10).
+```text
+Details not recorded
+```
+
+## 0.2.0 · 2026-12-10 · 13.1 KB
+
+```text
+Details not recorded
+```

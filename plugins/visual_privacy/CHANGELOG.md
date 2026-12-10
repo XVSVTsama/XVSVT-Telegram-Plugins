@@ -1,4 +1,4 @@
-# Visual Privacy Changelog
+# 视觉隐私保护 Visual Privacy Changelog
 
 ## 0.1.5 · 2026-12-07 · 142.1 KB
 

@@ -14,6 +14,7 @@ for t in mock_183_test mock_185_test mock_186_test mock_status_test mock_191_tes
   out=$(python3 $t.py "$PLUG" 2>&1 | grep -E "ALL PASS|SOME FAIL" | tail -1); echo "$t: $out"; case "$out" in *"ALL PASS"*) ;; *) fail=1;; esac
 done
 python3 mock_perf_test.py "$PLUG" >/dev/null 2>&1 && echo "PASS mock_perf_test" || { echo "FAIL mock_perf_test"; fail=1; }
-if [ -n "${2:-}" ]; then r=$(python3 compat/compat_test.py "$2" exteraless "$PLUG" 2>/dev/null | grep "FAIL\|RESULT"); echo "$r"; echo "$r" | grep -q "RESULT exteraless PASS" || fail=1; fi
-if [ -n "${3:-}" ]; then r=$(python3 compat/compat_test.py "$3" NagramXF "$PLUG" 2>/dev/null | grep "FAIL\|RESULT"); echo "$r"; echo "$r" | grep -q "RESULT NagramXF PASS" || fail=1; fi
+python3 mock_heavy_test.py "$PLUG" >/dev/null 2>&1 && echo "PASS mock_heavy_test" || { echo "FAIL mock_heavy_test"; fail=1; }
+if [ -n "${2:-}" ]; then r=$(python3 compat_act_test.py "$2" exteraless "$PLUG" 2>/dev/null | grep "FAIL\|RESULT"); echo "$r"; echo "$r" | grep -q "RESULT exteraless PASS" || fail=1; fi
+if [ -n "${3:-}" ]; then r=$(python3 compat_act_test.py "$3" NagramXF "$PLUG" 2>/dev/null | grep "FAIL\|RESULT"); echo "$r"; echo "$r" | grep -q "RESULT NagramXF PASS" || fail=1; fi
 exit $fail
