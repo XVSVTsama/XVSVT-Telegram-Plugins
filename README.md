@@ -8,6 +8,7 @@
 | [自动到底 Jump To Latest](plugins/jump_to_latest/) | 0.5.5 | 打开聊天直接到最新消息，未读 @ 与回复显示在置顶栏 |
 | [视觉隐私保护 Visual Privacy](plugins/visual_privacy/) | 0.1.5 | 指定范围内的照片、视频、GIF 自动盖上剧透遮罩，只改本机显示 |
 | [储存细化 Storage Tuner](plugins/storage_tuner/) | 0.2.19 | 在原生「存储使用情况」页补上精确缓存上限、自定义保留时长和自动清理 |
+| [媒体传输增强](plugins/video_max_quality/) | 0.4.1 | 视频直接发送用最高画质，传输显示速度和剩余时间，离开聊天不中断下载（开发中，未全部真机验证；合并了两个第三方插件，见其 README 致谢） |
 
 下载：[Releases](https://github.com/XVSVTsama/XVSVT-Telegram-Plugins/releases)。每次发行一次性包含全部插件、`SHA256SUMS` 和它的签名 `SHA256SUMS.sig`。
 
@@ -37,7 +38,7 @@ python3 tools/build_all.py --check
 
 `dist/` 里会生成全部 `.plugin` 和 `SHA256SUMS`；`--check` 会把结果与 `release/SHA256SUMS` 逐字节比对。
 
-构建只做两件事：去掉注释和文档字符串，再压缩空白（`tools/buildlib/`）。每个插件构建后都会比较前后两份语法树，不一致就停止，保证发布文件和源码逻辑完全相同。储存细化的源码分成 `src/p*.py` 几段，构建时按固定顺序拼接。
+构建只做两件事：去掉注释和文档字符串，再压缩空白（`tools/buildlib/`）。每个插件构建后都会比较前后两份语法树，不一致就停止，保证发布文件和源码逻辑完全相同。储存细化的源码分成 `src/p*.py` 几段，构建时按固定顺序拼接。媒体传输增强的源码就是发布文件，构建时原样复制。
 
 跑测试：
 

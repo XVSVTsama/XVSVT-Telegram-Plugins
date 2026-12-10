@@ -10,6 +10,7 @@ whitespace compacted; an AST comparison guarantees the logic is unchanged):
   auto_chat_translate, jump_to_latest : release_strip.strip() + release_strip.retab()
   visual_privacy                      : release_strip.strip() + minify.minify()
   storage_tuner                       : concatenate src/p*.py in order, then strip() + minify()
+  video_max_quality                   : copied unchanged (the source is the release file)
 
 Output depends only on the source files and the Python tokenizer, so use the
 pinned Python version (see README, "Reproducible build").
@@ -28,20 +29,25 @@ PLUGINS = {
     "jump_to_latest": (["jump_to_latest.py"], "retab"),
     "visual_privacy": (["visual_privacy.py"], "minify"),
     "storage_tuner": (["p1_head.py", "p2_i18n.py", "p3_logic.py", "p4_java.py", "p45_integ.py", "p5_plugin.py"], "minify"),
+    "video_max_quality": (["video_max_quality.py"], "copy"),
 }
 LIMIT = 150000  # client size limit for a release .plugin, in bytes
 
 
 def source(pid):
     parts, _ = PLUGINS[pid]
-    return "".join(open(os.path.join(ROOT, "plugins", pid, "src", p), encoding="utf-8").read() for p in parts)
+    # newline="" keeps the bytes exactly as committed (no newline translation)
+    return "".join(open(os.path.join(ROOT, "plugins", pid, "src", p), encoding="utf-8", newline="").read() for p in parts)
 
 
 def build(pid):
     src = source(pid)
     mode = PLUGINS[pid][1]
-    stripped = br.strip(src)
-    out = br.retab(stripped) if mode == "retab" else minify.minify(stripped)
+    if mode == "copy":
+        out = src
+    else:
+        stripped = br.strip(src)
+        out = br.retab(stripped) if mode == "retab" else minify.minify(stripped)
     if not br.same(src, out):
         sys.exit(f"{pid}: AST mismatch, refusing to write")
     compile(out, f"{pid}.plugin", "exec")

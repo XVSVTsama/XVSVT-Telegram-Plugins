@@ -1,0 +1,37 @@
+# Changelog · 媒体传输增强 video_max_quality
+
+## 0.4.1 · 2026-12-10 · 20.3 KB
+
+```text
+Fix: Uploads all have document id 0, so every upload shared one stats key (0_0.mp4); uploads are now keyed by message id
+ · Average speed on completion mixed the original start bytes with the reset start time; both now come from the last reset
+Optimization: Wake-lock check logs the download count whenever it changes, so polling is visible in the log
+ · Section renamed to 传输进度; subtitle says it covers both downloads and uploads
+```
+
+Not yet tested on a device.
+
+## 0.4.0 · 2026-12-10 · 20.1 KB
+
+```text
+Feature: Merged Download Speed & ETA 1.0.0 and Don't kill the download 1.10 into this plugin (renamed "媒体传输增强", same id), Chinese-only UI
+ · Download label: percent · speed · time left (hooks ChatMessageCell.createLoadingProgressLayout(long,long))
+ · Keep downloads: blocks ChatMessageCell.cancelLoading only when the client would really cancel a file; blocks FileLoader.changePriority to LOW for the same kind of files
+ · Optional wake lock while downloads are active (checked every 10 s, 30 min timeout per acquire)
+ · Each feature has its own switch; settings show per-hook install status; log page restored
+Fix: (relative to the merged upstream plugins) ETA key mismatch between hooks; per-cell key cache broke on recycled cells; double cancelLoading hook and nonexistent overloads; global LOW-priority block; wake switch needed reload; embedded DEX removed
+```
+
+Device report: video quality rewrite and upload progress confirmed working; download keep-alive, priority block and wake lock not yet triggered on a device.
+
+## 0.3.0 · 2026-12-10 · 4.9 KB
+
+```text
+Optimization: Rewritten to 4,916 B (was 12,777 B)
+ · Developer log: copy report and clear only (view sub-page removed)
+ · Removed the one-time restore of 0.2.0 preview defaults
+```
+
+## 0.2.x and earlier
+
+Details not recorded (0.2.0 13,104 B and 0.2.1 12,777 B, both 2026-12-10).
