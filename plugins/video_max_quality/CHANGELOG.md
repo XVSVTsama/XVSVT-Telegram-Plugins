@@ -1,5 +1,13 @@
 # 媒体传输增强 Media Transfer Enhancer Changelog
 
+## 0.4.5 · 2026-12-10 · 21.6 KB
+
+```text
+Optimization: Linked @itNotMax (https://t.me/itNotMax) in the credits, next to the channel credit
+```
+
+Credits only; functional code is identical to 0.4.4. Not yet tested on a device.
+
 ## 0.4.4 · 2026-12-10 · 21.6 KB
 
 ```text
