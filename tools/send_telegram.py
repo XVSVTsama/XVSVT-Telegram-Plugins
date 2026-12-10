@@ -157,7 +157,9 @@ def main():
             uploads = []
             for j, path in enumerate(batch):
                 item = {"type": "document", "media": f"attach://file{j}"}
-                if last and j == 0:
+                if last and j == len(batch) - 1:
+                    # Telegram renders an album caption under the file it is
+                    # attached to, so attach it to the very last file.
                     item["caption"] = text
                 media.append(item)
                 uploads.append((f"file{j}", path))
