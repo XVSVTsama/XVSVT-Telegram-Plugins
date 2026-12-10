@@ -1,6 +1,6 @@
 # 1.8.3：设置读取缓存、开关不重复重建、对话索引后台重建、写入在后台
 import sys, time, threading
-src=open('mock_perf_test.py').read().split("import time, sys\ndef walk")[0]
+src=open('mock_act_perf_test.py').read().split("import time, sys\ndef walk")[0]
 exec(src)
 JNI=[0]
 _g=BasePlugin.get_setting

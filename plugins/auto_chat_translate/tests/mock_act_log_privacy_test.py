@@ -1,5 +1,5 @@
 import sys
-src=open('mock_perf_test.py').read().split("import time, sys\ndef walk")[0]
+src=open('mock_act_perf_test.py').read().split("import time, sys\ndef walk")[0]
 exec(src)
 ns={"__name__":"plug"}; exec(compile(open(sys.argv[1],encoding="utf-8").read(),"plug","exec"),ns)
 C=ns["AutoChatTranslatePlugin"]; C._exteraless_bridge_available=lambda s: True

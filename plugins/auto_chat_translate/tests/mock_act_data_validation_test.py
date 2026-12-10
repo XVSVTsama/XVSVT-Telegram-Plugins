@@ -1,6 +1,6 @@
 # 1.9.1：日志标题带版本号；读取已保存数据时校验；资源上限
 import sys, time, types
-src=open('mock_perf_test.py').read().split("import time, sys\ndef walk")[0]
+src=open('mock_act_perf_test.py').read().split("import time, sys\ndef walk")[0]
 exec(src)
 W=[]
 _s=BasePlugin.set_setting

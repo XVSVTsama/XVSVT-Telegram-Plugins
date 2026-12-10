@@ -5,7 +5,7 @@
 #     返回上一页 → 上一页 onResume 重新取树（这时被关的子页还在栈里，动画结束才 onFragmentDestroy）。
 #   Nagram XF：子页函数在点开入口时调用（新页还没压栈），刷新（pluginSettingsRegistered）时再调；
 #     Input 的值由 Java 直接读写设置（PluginsController.get/setPluginSettingString），然后 triggerOnChange。
-# 用法：python3 mock_194_test.py [插件路径]
+# 用法：python3 mock_act_exception_search_test.py [插件路径]
 import sys, os, types
 def mod(n, **kw):
     m = types.ModuleType(n); m.__dict__.update(kw); sys.modules[n] = m; return m

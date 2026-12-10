@@ -87,8 +87,13 @@ def run(path,label):
     ns={"__name__":"plug"}; exec(compile(src,"plug","exec"),ns)
     P=ns["AutoChatTranslatePlugin"](); P.on_plugin_load(); P._accounts=[(0,)]
     if len(sys.argv)>2: P.set_setting("chat_dc5",True); P.set_setting("bio_dc5",True)
+    res=[]
     for r in range(3):
-        CNT[0]=0; t=time.time(); walk(P.create_settings())
-        print(label,"rebuild",r,"getUser/getChat calls",CNT[0],"%.0fms"%((time.time()-t)*1000))
+        CNT[0]=0; t=time.time(); walk(P.create_settings()); ms=(time.time()-t)*1000
+        print(label,"rebuild",r,"getUser/getChat calls",CNT[0],"%.0fms"%ms); res.append((CNT[0],ms))
+    return res
 import sys
-run(sys.argv[1],"NEW")
+_res=run(sys.argv[1],"NEW")
+# Thresholds: first rebuild < 2000 ms; cached rebuilds make no getUser/getChat calls and take < 300 ms
+_ok=_res[0][1]<2000 and all(c==0 and ms<300 for c,ms in _res[1:])
+print("PASS perf thresholds" if _ok else "FAIL perf thresholds"); sys.exit(0 if _ok else 1)

@@ -1,10 +1,10 @@
 # 1.9.8 分层生效范围（数据层 + 设置页）：迁移、主项同步、细分类型、评论区补认 / toggle 前放弃
-# 复用 mock_192_test 的假对象环境。用法：python3 mock_198_scope_test.py [插件路径]
+# 复用 mock_act_channel_comments_test 的假对象环境。用法：python3 mock_act_scope_layers_test.py [插件路径]
 import runpy, sys, os, io, contextlib
 here = os.path.dirname(os.path.abspath(__file__))
-sys.argv = [os.path.join(here, "mock_192_test.py")] + sys.argv[1:]
+sys.argv = [os.path.join(here, "mock_act_channel_comments_test.py")] + sys.argv[1:]
 with contextlib.redirect_stdout(io.StringIO()):
-    G = runpy.run_path(os.path.join(here, "mock_192_test.py"), run_name="m192")["fresh"].__globals__
+    G = runpy.run_path(os.path.join(here, "mock_act_channel_comments_test.py"), run_name="m192")["fresh"].__globals__
 fresh, STACK, ChatFrag, tc, Item = G["fresh"], G["STACK"], G["ChatFrag"], G["tc"], G["Item"]
 GROUP, CHAN, OTHER, CHATS, MC = G["GROUP"], G["CHAN"], G["OTHER"], G["CHATS"], G["MC"]
 UIQ, DEFER, flush = G["UIQ"], G["DEFER"], G["flush"]

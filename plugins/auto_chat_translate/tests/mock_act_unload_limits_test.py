@@ -1,6 +1,6 @@
 # 1.8.5：卸载后不再注册/写入/后台工作；内存表有上限；并发持久化加锁
 import sys, time, threading
-src=open('mock_perf_test.py').read().split("import time, sys\ndef walk")[0]
+src=open('mock_act_perf_test.py').read().split("import time, sys\ndef walk")[0]
 exec(src)
 W=[]
 _s=BasePlugin.set_setting

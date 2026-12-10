@@ -1,5 +1,5 @@
 # 1.9.3：简介译文原位显示（AboutLinkCell）+ 新对话（不在对话列表里）的「翻译为…」
-# 用法：python3 mock_193_test.py [插件路径]
+# 用法：python3 mock_act_bio_inline_test.py [插件路径]
 import sys, os, types
 def mod(n, **kw):
     m = types.ModuleType(n); m.__dict__.update(kw); sys.modules[n] = m; return m

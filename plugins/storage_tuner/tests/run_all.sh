@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
-# Usage: bash tests/run_all.sh PLUGIN_FILE [EXTERALESS_PY_SDK_DIR] [NAGRAMXF_SDK_DIR]
-# PLUGIN_FILE: a built storage_tuner.plugin (python3 tools/build_all.py writes dist/storage_tuner.plugin).
+# Usage: bash tests/run_all.sh [PLUGIN_FILE] [EXTERALESS_PY_SDK_DIR] [NAGRAMXF_SDK_DIR]
+# PLUGIN_FILE defaults to dist/storage_tuner.plugin, built from src/ first (the source is split into parts).
 # Compat tests run only when SDK dirs are given.
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
+if [ -z "${1:-}" ]; then
+  python3 "$HERE/../../../tools/build_all.py" >/dev/null || { echo "FAIL build"; exit 1; }
+fi
 PLUG="$(realpath "${1:-$HERE/../../../dist/storage_tuner.plugin}")"
 cd "$HERE"
 fail=0

@@ -1,5 +1,5 @@
 # 1.9.2：频道评论区（ChatActivity 评论模式，dialog_id = 讨论组）
-# 用法：python3 mock_192_test.py [插件路径]
+# 用法：python3 mock_act_channel_comments_test.py [插件路径]
 import sys, os, types
 def mod(n, **kw):
     m = types.ModuleType(n); m.__dict__.update(kw); sys.modules[n] = m; return m
