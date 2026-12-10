@@ -1,0 +1,45 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fetch the annotated tag object
+        run: git fetch --force origin "refs/tags/${TAG}:refs/tags/${TAG}"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify tag signature
+        run: git -c gpg.ssh.allowedSignersFile=keys/allowed_signers tag -v "$TAG"
+      - name: Verify signature of release/SHA256SUMS
+        run: >
+          ssh-keygen -Y verify -f keys/allowed_signers
+          -I 221306796+XVSVTsama@users.noreply.github.com -n file
+          -s release/SHA256SUMS.sig < release/SHA256SUMS
+      - name: Rebuild from source and compare hashes
+        run: python3 tools/build_all.py --check
+      - name: Run offline tests
+        run: bash tools/test_all.sh
+      - name: Write release notes
+        run: |
+          PREV="$(git describe --tags --abbrev=0 --match 'v*' "${TAG}^" 2>/dev/null || true)"
+          python3 tools/release_notes.py "$TAG" "$PREV" > notes.md
+          cat notes.md
+      - name: Create the release with all plugins
+        run: >
+          gh release create "$TAG"
+          dist/*.plugin release/SHA256SUMS release/SHA256SUMS.sig
+          --title "$TAG" --notes-file notes.md --verify-tag

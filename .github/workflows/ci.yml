@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build all plugins from source
+        run: python3 tools/build_all.py
+      - name: Run offline tests
+        run: bash tools/test_all.sh
+      - name: Compare with the last signed release hashes
+        run: |
+          if python3 tools/build_all.py --check; then
+            echo "Build matches release/SHA256SUMS byte for byte."
+          else
+            echo "::notice::Build differs from release/SHA256SUMS. Expected when plugin sources changed since the last release."
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugins
+          path: dist/
