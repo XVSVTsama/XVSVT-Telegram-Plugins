@@ -282,11 +282,16 @@ for label, fn in (("Java layer: accounts/dirs/locked/playing/uploading/forever/l
                   ("input callbacks (valid / rejected) + switch callback", lambda: (
                       P._input_cb("f1_mb", lambda s: s if ns["_parse_int"](s, 1, 9999999) else None, str)("１００"),
                       P._input_cb("f1_mb", lambda s: s if ns["_parse_int"](s, 1, 9999999) else None, str)("300"),
-                      P._switch_cb("f1_on")(False), P._on_lang_change(2), P._on_lang_change(0))),
+                      P._switch_cb("f1_on")(False))),
                   ("[SET] lines written", lambda: None if sum("[SET]" in l for l in P._logs) >= 5
                       else (_ for _ in ()).throw(AssertionError("missing [SET]"))),
-                  ("settings in all 4 languages", lambda: [(store.__setitem__("ui_lang", i), P.__setattr__("_ui_lang", None),
-                                                            walk(P.create_settings())) for i in range(4)]),
+                  ("settings page (Chinese only, 0.3.0) + export / import rows", lambda: None if (
+                      walk(P.create_settings()) or True) and any(getattr(i, "on_click", None) == P._export for i in P.create_settings())
+                      and any(getattr(i, "on_click", None) == P._import for i in P.create_settings()) else
+                      (_ for _ in ()).throw(AssertionError("no export/import rows"))),
+                  ("export data round-trips through the import check (0.3.0)", lambda: None if (
+                      P._imp_check(__import__("json").dumps(P._exp_data()))[1] is None and
+                      P._imp_check("{bad")[1][0] == "invalid_json") else (_ for _ in ()).throw(AssertionError("export/import check"))),
                   ("report / copy / clear log", lambda: (P._report(), P._copy_report(), P._clear_logs())),
                   ("hooks on SDK without runtime: every part failed/skipped, WARN logged", lambda: None if (
                       all(P._hk_state.get(x) in ("failed", "skipped") for x in ns["_PARTS"])) else

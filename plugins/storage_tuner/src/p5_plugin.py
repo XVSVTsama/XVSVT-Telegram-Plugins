@@ -83,8 +83,6 @@ class StorageTunerPlugin(_Integ, BasePlugin):
 
     def set_setting(self, key, value, reload_settings=False):
         self._memo = None
-        if key == "ui_lang":
-            self._ui_lang = None
         return super().set_setting(key, value, reload_settings)
 
     def _b(self, key, default):
@@ -107,7 +105,6 @@ class StorageTunerPlugin(_Integ, BasePlugin):
         self._t0 = time.time()
         self._memo = None
         self._memo_until = 0.0
-        self._ui_lang = None
         self._exteraless = hasattr(self, "_exteraless_bridge_available")
         self._j = _Java()
         self._j.exl = self._exteraless
@@ -167,7 +164,6 @@ class StorageTunerPlugin(_Integ, BasePlugin):
         self._tipx = self._load(_TIPX_KEY, [], _ld_strs)
         self._usage = self._load(_USE_KEY, None, _ld_use)
         self._x = {f: self._load(k, {}, _ld_exc) for f, k in _XKEY.items()}
-        self._log("INFO", "=" * 20 + " session start " + "=" * 20)
         self._log("INFO", f"plugin loaded id={__id__} v{__version__} {self._j.env(self._exteraless)}")
         try:
             self._migrate()
@@ -297,17 +293,8 @@ class StorageTunerPlugin(_Integ, BasePlugin):
         """0.2.0 起没有插件总开关（设置都在客户端的存储页里）；关掉插件本身即全部停止。"""
         return True
 
-    def _lang(self):
-        if self._ui_lang is None:
-            try:
-                i = int(self.get_setting("ui_lang", 0))
-            except Exception:
-                i = 0
-            self._ui_lang = _LANG_CODES[i] if 0 <= i < len(_LANG_CODES) else "zh"
-        return self._ui_lang
-
     def _t(self, key, **kw):
-        s = _T.get(self._lang(), _T["zh"]).get(key) or _T["zh"].get(key, key)
+        s = _T.get(key, key)
         return s.format(**kw) if kw else s
 
     _NUM = {  # 键: (默认, 最小, 最大)
@@ -335,7 +322,7 @@ class StorageTunerPlugin(_Integ, BasePlugin):
         parts.append(" ".join(f"{k}={self._num(k)}" for k in ("t_min", "t_gb", "f5_days", "f5_count")))
         parts.append("f6_types=" + ",".join(t for t in _SAVE_TYPES if self._b("f6_t_" + t, True)))
         parts.append("hooks=" + ",".join(f"{p}:{self._hk_state.get(p, '-')}" for p in _PARTS))
-        parts.append("exc=" + ",".join(f"{f}:{len(x)}" for f, x in self._x.items()) + f" records={len(self._rec)} ui_lang={self._lang()}")
+        parts.append("exc=" + ",".join(f"{f}:{len(x)}" for f, x in self._x.items()) + f" records={len(self._rec)}")
         return " ".join(parts)
 
     # ============================================================ 定时与触发
@@ -620,7 +607,7 @@ class StorageTunerPlugin(_Integ, BasePlugin):
         return ",".join(f"{k}:{v}" for k, v in c.items())
 
     def _det_skip(self, sk):
-        return [self._t("rd_skip", why=self._t("sk_" + k) if ("sk_" + k) in _T["zh"] else k, n=v) for k, v in sorted(sk.items())]
+        return [self._t("rd_skip", why=self._t("sk_" + k) if ("sk_" + k) in _T else k, n=v) for k, v in sorted(sk.items())]
 
     def _det_fail(self, bad):
         out = []
@@ -1063,9 +1050,7 @@ class StorageTunerPlugin(_Integ, BasePlugin):
             return "-"
         lt, now = time.localtime(ts), time.localtime(time.time())
         hm = time.strftime("%H:%M", lt)
-        lang = self._lang()
-        mon = _MONTHS.get(lang, _MONTHS["en"])[lt.tm_mon] if lang != "zh" else ""
-        kw = dict(hm=hm, y=lt.tm_year, m=lt.tm_mon, d=lt.tm_mday, mon=mon)
+        kw = dict(hm=hm, y=lt.tm_year, m=lt.tm_mon, d=lt.tm_mday)
         if (lt.tm_year, lt.tm_yday) == (now.tm_year, now.tm_yday):
             return self._t("d_today", **kw)
         return self._t("d_md" if lt.tm_year == now.tm_year else "d_ymd", **kw)
@@ -1232,15 +1217,6 @@ class StorageTunerPlugin(_Integ, BasePlugin):
         return Input(key=key, text=text, default=d, subtext=sub, icon=icon,
                      on_change=self._input_cb(key, lambda s: (s if _parse_int(s, lo, hi) is not None else None), str, post))
 
-    def _on_lang_change(self, value=None, *args):
-        try:
-            v = int(value) if value is not None else int(self.get_setting("ui_lang", 0))
-        except Exception:
-            v = 0
-        old = self._lang()
-        self.set_setting("ui_lang", v, reload_settings=True)
-        self._set_log("ui_lang", old, _LANG_CODES[v] if 0 <= v < len(_LANG_CODES) else v)
-
     def _on_run_now(self, *a):
         self._set_log("action", "-", "run_now")
         self._run_async("manual", notify=True)
@@ -1311,6 +1287,169 @@ class StorageTunerPlugin(_Integ, BasePlugin):
     def _copy_report(self, *args):
         copy_to_clipboard(self._report())
         self._bulletin(self._t("log_copied"))
+
+    # ============================================================ 0.3.0 导出 / 导入设置（剪贴板 JSON）
+
+    _EXP_BOOL = {"f1_on": False, "t_start": True, "t_int": True, "t_low": True, "f5_on": False, "f5_stuck": True,
+                 "f6_on": False, "dev_log": True, **{"f6_t_" + _x: True for _x in _SAVE_TYPES}}
+    _EXP_FMT = 1
+
+    def _exp_keys(self):
+        """插件设置键 -> 校验函数（值 -> bool）。数字一律是半角整数字符串（同输入框存的值）。"""
+        out = {k: (lambda v: isinstance(v, bool)) for k in self._EXP_BOOL}
+        for k, (_d, lo, hi) in self._NUM.items():
+            out[k] = (lambda lo, hi: lambda v: isinstance(v, str) and _parse_int(v, lo, hi) is not None and v == v.strip())(lo, hi)
+        out["f1_rng"] = lambda v: v in ("", "0", "1")
+        for k in _KINDS:
+            out["f3_" + k] = lambda v: isinstance(v, str) and v == v.strip() and _parse_dur(v) is not None
+        return out
+
+    def _exp_client_ok(self):
+        """插件会改的客户端储存设置（SharedConfig）：keep_media_type_0..3（CacheByChatsController.setKeepMedia）和 cache_limit。"""
+        ok = set(self._j.km_ids().values())
+        out = {f"keep_media_type_{t}": (lambda v: type(v) is int and v in ok) for t in range(4)}
+        out["cache_limit"] = lambda v: type(v) is int and v in (1, 2, 5, 16, 32, _INT_MAX)
+        return out
+
+    def _exp_data(self):
+        st = {k: self._b(k, d) for k, d in self._EXP_BOOL.items()}
+        for k in self._NUM:
+            st[k] = str(self._num(k))
+        st["f1_rng"] = self._s("f1_rng", "") if self._s("f1_rng", "") in ("0", "1") else ""
+        for k in _KINDS:
+            v = self._s("f3_" + k, self._DUR_DEF[k]).strip()
+            st["f3_" + k] = v if _parse_dur(v) is not None else self._DUR_DEF[k]
+        accs, cl = self._j.accounts(), {}
+        for t in range(4):
+            v = self._j.km_get(accs, t)
+            if v is not None:
+                cl[f"keep_media_type_{t}"] = int(v)
+        v = self._j.cache_limit()
+        if v is not None:
+            cl["cache_limit"] = int(v)
+        xs = {f: {k: dict(x) for k, x in self._x[f].items()} for f in _FEATS}
+        return {"plugin": __id__, "version": __version__, "format": self._EXP_FMT, "settings": st, "client": cl, "exceptions": xs}
+
+    @staticmethod
+    def _exp_n(d):
+        return len(d.get("settings") or {}), len(d.get("client") or {}), len(d.get("exceptions") or {})
+
+    def _export(self, *a):
+        try:
+            d = self._exp_data()
+            txt = json.dumps(d, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+            copy_to_clipboard(txt)
+        except Exception as e:
+            self._log("ERROR", f"settings export failed: {type(e).__name__}", mod="EXPORT", force=True)
+            self._bulletin(self._t("imp_bad", why=type(e).__name__))
+            return
+        n = self._exp_n(d)
+        self._log("INFO", f"settings export ok v{__version__}: keys={sum(n)} (plugin={n[0]} client={n[1]} "
+                          f"exception_lists={n[2]}) bytes={len(txt.encode('utf-8'))}", mod="EXPORT", force=True)
+        self._bulletin(self._t("exp_ok", n=sum(n)))
+
+    def _imp_check(self, raw):
+        """校验剪贴板文字。返回 (数据, None) 或 (None, (原因代码, 提示))；只认这个插件 id 和已知的键，类型和取值都要对。"""
+        t = self._t
+        if raw is None or not str(raw).strip():
+            return None, ("empty", t("ib_empty"))
+        if len(raw) > 400000:
+            return None, ("too_long", t("ib_big"))
+        try:
+            d = json.loads(raw)
+        except Exception:
+            return None, ("invalid_json", t("ib_json"))
+        if not isinstance(d, dict) or d.get("plugin") != __id__:
+            return None, ("wrong_plugin_id", t("ib_id"))
+        if d.get("format") != self._EXP_FMT or not isinstance(d.get("version"), str):
+            return None, ("bad_format", t("ib_fmt"))
+        for k in d:
+            if k not in ("plugin", "version", "format", "settings", "client", "exceptions"):
+                return None, ("unknown_key", t("ib_key", k=str(k)[:40]))
+        for sec, rules in (("settings", self._exp_keys()), ("client", self._exp_client_ok())):
+            v = d.get(sec, {})
+            if not isinstance(v, dict):
+                return None, ("bad_type", t("ib_type", k=sec))
+            for k, x in v.items():
+                if k not in rules:
+                    return None, ("unknown_key", t("ib_key", k=str(k)[:40]))
+                if not rules[k](x):
+                    return None, ("bad_type", t("ib_type", k=k))
+        xs = d.get("exceptions", {})
+        if not isinstance(xs, dict):
+            return None, ("bad_type", t("ib_type", k="exceptions"))
+        for f, store in xs.items():
+            if f not in _FEATS:
+                return None, ("unknown_key", t("ib_key", k=str(f)[:40]))
+            ok = isinstance(store, dict) and len(store) <= _EXC_LIMIT and all(
+                isinstance(k, str) and 0 < len(k) <= 200 and isinstance(x, dict) and set(x) <= {"t", "ts"}
+                and isinstance(x.get("t", ""), str) and type(x.get("ts", 0)) is int for k, x in store.items())
+            if not ok:
+                return None, ("bad_type", t("ib_type", k="exceptions." + f))
+        if not sum(self._exp_n(d)):
+            return None, ("nothing", t("ib_none"))
+        return d, None
+
+    def _import(self, *a):
+        try:
+            raw = self._j.clip_get()
+        except Exception as e:
+            raw = None
+            self._log("WARN", f"clipboard read failed: {type(e).__name__}", mod="IMPORT", force=True)
+        d, bad = self._imp_check(raw)
+        if bad:
+            self._log("WARN", f"settings import rejected v{__version__}: {bad[0]} (input_len={len(raw or '')})",
+                      mod="IMPORT", force=True)
+            run_on_ui_thread(lambda: self._show_alert(self._t("imp"), self._t("imp_bad", why=bad[1]),
+                                                      [("pos", self._t("ok"), lambda: None)]))
+            return
+        n = self._exp_n(d)
+        msg = self._t("imp_q", n=sum(n), v=d["version"], a=n[0], b=n[1], c=n[2])
+
+        def no():
+            self._log("INFO", f"settings import cancelled by user (keys={sum(n)})", mod="IMPORT", force=True)
+        run_on_ui_thread(lambda: self._show_alert(self._t("imp"), msg, [("neg", self._t("cancel"), no),
+                                                                      ("pos", self._t("imp_go"), lambda: self._imp_apply(d))]))
+
+    def _imp_apply(self, d):
+        """确认后才写：插件设置 → 例外 → 客户端储存设置（同 _km_sync / _cap_set 用的 _Java.km_set / set_cache_limit），
+        最后按插件规则再对齐一次客户端（_km_sync / _cap_after，只会调大），刷新存储页和设置页。"""
+        n, ch = self._exp_n(d), 0
+        try:
+            for k, v in d.get("settings", {}).items():
+                if self.get_setting(k, None) != v:
+                    ch += 1
+                self.set_setting(k, v)
+                if not isinstance(v, bool):
+                    self._last_inputs[k] = v
+            for f, store in d.get("exceptions", {}).items():
+                self._x[f] = _ld_exc(store)[0]
+                self.set_setting(_XKEY[f], dict(self._x[f]))
+            accs, cl = self._j.accounts(), d.get("client", {})
+            for t in range(4):
+                v = cl.get(f"keep_media_type_{t}")
+                if v is not None and v != self._j.km_get(accs, t):
+                    self._km_self = True
+                    try:
+                        self._j.km_set(accs, t, v)
+                    finally:
+                        self._km_self = False
+                    ch += 1
+            v = cl.get("cache_limit")
+            if v is not None and v != self._j.cache_limit():
+                self._j.set_cache_limit(v)
+                ch += 1
+            self._memo = None
+            for k in _KINDS:
+                self._km_sync(k)
+            self._cap_after()
+        except Exception as e:
+            self._log("ERROR", f"settings import failed v{__version__}: {type(e).__name__} (keys={sum(n)})", mod="IMPORT", force=True)
+            self._bulletin(self._t("imp_bad", why=type(e).__name__))
+            return
+        self._log("INFO", f"settings import ok v{__version__} (from v{d['version'][:20]}): keys={sum(n)} (plugin={n[0]} "
+                          f"client={n[1]} exception_lists={n[2]}) changed={ch}", mod="IMPORT", force=True)
+        self._bulletin(self._t("imp_ok", n=sum(n)))
 
     def _clear_logs(self, *args):
         with self._lock:
@@ -1462,7 +1601,7 @@ class StorageTunerPlugin(_Integ, BasePlugin):
         si = self._save_info or {}
         if si.get("why"):
             why = si["why"]
-            where = t("f6_refused", why=t("why_" + why) if ("why_" + why) in _T["zh"] else why)
+            where = t("f6_refused", why=t("why_" + why) if ("why_" + why) in _T else why)
             if si.get("name"):
                 where += " · " + si["name"] + " (" + t("src_" + si.get("src", "default")) + ")"
         elif si.get("root"):
@@ -1528,8 +1667,9 @@ class StorageTunerPlugin(_Integ, BasePlugin):
         接不进存储页（或弹出菜单 / 滑块）时多一行提示和备用入口。"""
         t = self._t
         items = [Header(text=t("h_general")),
-                 Selector(key="ui_lang", text=t("lang"), default=0, items=_LANGS, icon="msg_language", on_change=self._on_lang_change),
-                 Text(text=t("hint_row"), subtext=t("hint_sub"), icon=_ICON_MAIN, on_click=self._open_cca)]
+                 Text(text=t("hint_row"), subtext=t("hint_sub"), icon=_ICON_MAIN, on_click=self._open_cca),
+                 Text(text=t("exp"), subtext=t("exp_sub"), icon="msg_copy", on_click=self._export),
+                 Text(text=t("imp"), subtext=t("imp_sub"), icon="msg_download", on_click=self._import)]
         if not self._integ_ok():
             items += [Text(text=t("integ_off"), subtext=t("integ_off_sub", why=self._integ_why()), icon="msg_warning"),
                       self._sub_text(t("hub"), t("hub_sub"), "msg_settings", self._hub_page, sk="hub")]

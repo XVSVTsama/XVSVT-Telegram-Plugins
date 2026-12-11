@@ -173,6 +173,8 @@ class FJ:
     def km_set(s, accs, t, v): FW.CBC.setKeepMedia(t, v); return 1
     def cache_limit(s): return FW.WORLD.prefs.get("cache_limit")
     def set_cache_limit(s, v): FW.WORLD.prefs["cache_limit"] = v
+    CLIP = None
+    def clip_get(s): return FJ.CLIP
 
 
 src = open(PLUG, encoding="utf-8").read()
@@ -211,8 +213,8 @@ def new_plugin(settings=None, lang=None):
     orig = P._t
 
     def tt(key, **kw):
-        if key not in _T[P._lang()]:
-            MISSING.append((P._lang(), key))
+        if key not in _T:
+            MISSING.append(("zh", key))
         return orig(key, **kw)
     P._t = tt
     return P
@@ -551,9 +553,8 @@ def t_save_never_outside():
         A(w == (why or "missing"), (st, sn, w))
         A({k: os.path.exists(p) for k, p in t.items()} == snap, (st, sn))
         A(any("save folder not cleaned" in l for l in P._logs), "no WARN")
-        P._st["ui_lang"] = 2; P._ui_lang = None
         page = P._f6_page()
-        A("Not cleaned" in P._f6_where() and not any(getattr(i, "text", "") == "Save folder" for i in page), "page reason")
+        A("没有清理" in P._f6_where() and not any(getattr(i, "text", "") == "保存文件夹" for i in page), "page reason")
         done(P)
 
 
@@ -646,8 +647,6 @@ def t_inputs_and_set():
     sw = next(i for i in P._f1_page() if getattr(i, "key", None) == "f1_on")
     P._st["f1_on"] = True; sw.on_change(True)
     A(any("[SET]" in l and "f1_on: False -> True" in l for l in P._logs))
-    P._on_lang_change(1)
-    A(any("[SET]" in l and "ui_lang: zh -> ru" in l for l in P._logs))
     P._on_run_now()
     for _ in range(200):
         if not P._busy.locked():
@@ -655,7 +654,7 @@ def t_inputs_and_set():
         time.sleep(0.02)
     A(any("action: - -> run_now" in l for l in P._logs))
     n_set = sum(1 for l in P._logs if "[SET]" in l)
-    A(n_set >= 9, n_set)
+    A(n_set >= 8, n_set)
     done(P)
 
 
@@ -714,19 +713,14 @@ def t_settings_perf():
 
 
 def t_languages():
-    zh = set(_T["zh"])
-    for lg, d in _T.items():
-        A(set(d) == zh, (lg, zh ^ set(d)))
-        for k, v in d.items():
-            f1 = {x[1] for x in string.Formatter().parse(v) if x[1]}
-            f0 = {x[1] for x in string.Formatter().parse(_T["zh"][k]) if x[1]}
-            if k.startswith("d_"):      # 日期格式：各语言自选 {hm y m d mon}
-                A(f1 <= {"hm", "y", "m", "d", "mon"}, (lg, k, f1))
-            else:
-                A(f1 == f0, (lg, k, f1, f0))
-    A(set(ns["_MONTHS"]) >= {"en", "ru", "fa"})
-    for i in range(4):
-        P = new_plugin(lang=i)
+    """0.3.0：只有中文，没有语言切换；所有用到的文字键都在 _T 里。"""
+    A(all(isinstance(v, str) for v in _T.values()) and "zh" not in _T and "en" not in _T)
+    A(not any(n in ns for n in ("_MONTHS", "_LANGS", "_LANG_CODES")) and not hasattr(Plugin, "_on_lang_change"))
+    for k, v in _T.items():
+        if k.startswith("d_"):
+            A({x[1] for x in string.Formatter().parse(v) if x[1]} <= {"hm", "y", "m", "d"}, k)
+    for i in range(1):
+        P = new_plugin()
         populate(P)
         walk(P.create_settings(), [])
         for f in ns["_FEATS"]:
@@ -802,7 +796,7 @@ def t_hk_install_all():
                         "org.telegram.ui.CacheControlActivity$ListAdapter.onCreateViewHolder(ViewGroup,int)"}, set(FW.HOOKS))
     # 插件设置页：只有语言、存储页入口、开发者日志
     keys = [getattr(i, "key", None) for i in P.create_settings()]
-    A("ui_lang" in keys and "dev_log" in keys and not any(k and k.startswith(("f1", "f2", "f3", "f5", "f6", "t_")) for k in keys), keys)
+    A("ui_lang" not in keys and "dev_log" in keys and not any(k and k.startswith(("f1", "f2", "f3", "f5", "f6", "t_")) for k in keys), keys)
     hint = next(i for i in P.create_settings() if getattr(i, "on_click", None) == P._open_cca)
     hint.on_click(None)
     A(("present_cca",) in FW.CALLS)
@@ -981,10 +975,9 @@ def t_rows_popups():
     act.listView.click(kpos)
     A(kpos in act.listView.onItemClickListenerExtended.f.clicked)
     A(not ALERTS and not P._dlgs, "no dialogs on the storage page rows")
-    # 4 种语言：三个弹出菜单都能打开，每项有文字；行的值都短
+    # 三个弹出菜单都能打开，每项有文字；行的值都短
     P._st.update({"f5_on": True, "f5_days": "7", "f5_count": "50", "f6_on": True, "f6_mb": "500", "f6_days": "30", "t_int": True})
-    for lg in range(4):
-        P._st["ui_lang"] = lg; P._ui_lang = None
+    for lg in range(1):
         for ft in ("f4", "f5"):
             act.listView.click(pos["stg:" + ft])
             A(all(c.text for c in pop_last().items()))
@@ -1170,8 +1163,7 @@ def t_slider_three_stops():
         sv3.tap(2); flush_ui()
         A(sv2.opts == (2, L3) and fb2.vis == 8, sv2.opts)
         # 4 种语言的档位文字都短
-        for lg in range(4):
-            P._st["ui_lang"] = lg; P._ui_lang = None
+        for lg in range(1):
             A(all(0 < len(P._t(k)) <= 16 for k in ("sl_1g", "sl_50g", "sl_inf")), lg)
     finally:
         DEFER[0] = False; UIQ.clear()
@@ -1421,7 +1413,7 @@ def t_plugin_settings_records():
     P._rec_add("f1", "manual", 3, 3000, 0, ["a"]); P._rec_add("f5", "interval", 1, 10, 1, ["b"])
     main = P.create_settings()
     keys = [getattr(i, "key", None) for i in main]
-    A("ui_lang" in keys and "dev_log" in keys and not any(k and k.startswith(("f1", "f2", "f3", "f5", "f6", "t_")) for k in keys), keys)
+    A("ui_lang" not in keys and "dev_log" in keys and not any(k and k.startswith(("f1", "f2", "f3", "f5", "f6", "t_")) for k in keys), keys)
     recs = next(i for i in main if getattr(i, "_sk", "") == "recs")
     A(recs.subtext == P._t("rec_count", n=2))
     sub = recs.create_sub_fragment()
@@ -1509,7 +1501,7 @@ def t_device_slider_save_025():
         A(not vis() and P._st.get("f1_on") is False)
         A(sum("cache cap:" in l for l in P._logs) == 6, [l for l in P._logs if "cache cap" in l])
         sl = [l for l in P._logs if "[SLIDER]" in l]
-        A(any("stop chosen" in l for l in sl) and any("fine range" in l for l in sl) and any("value saved" in l for l in sl), sl[-5:])
+        A(any("stop chosen" in l for l in sl) and any("fine range" in l for l in sl) and not any("value saved" in l for l in sl), sl[-5:])
         A(any("proxy attr probe" in l for l in sl) and not any("WARN" in l for l in sl), sl[:3])
         # 回调里出错 → WARN [SLIDER]（带位置）
         orig = P._cap_def
@@ -1600,6 +1592,143 @@ def t_popup_gap_fallback():
             else:
                 FW.CLASSES[k] = v
     A(len(added) == 1 and added[0][0].a == ("ctx", None, 77) and added[0][1] == ("lp", -1, 8), added)
+
+
+# ================================================================ 0.3.0 导出 / 导入设置
+import json as _json
+COPIED = []
+
+
+def _exp(P):
+    COPIED.clear()
+    ns["copy_to_clipboard"] = lambda txt: COPIED.append(txt)
+    P._export()
+    A(len(COPIED) == 1, COPIED)
+    return COPIED[0]
+
+
+def _imp(P, raw):
+    FJ.CLIP = raw
+    ALERTS.clear()
+    P._import()
+    A(ALERTS, "no dialog")
+    return ALERTS[-1]
+
+
+SRC_ST = {"f1_on": True, "f1_mb": "300", "f1_rng": "0", "t_start": False, "t_int": True, "t_min": "15", "t_low": False,
+          "t_gb": "5", "f5_on": True, "f5_days": "3", "f5_count": "50", "f5_stuck": False, "f6_on": True, "f6_t_apk": False,
+          "f3_private": "12h", "f3_group": "10d", "f3_channel": "0", "f3_story": "0", "dev_log": True}
+
+
+def t_export_roundtrip():
+    P = hp()
+    P._st.update(SRC_ST)            # 加载后再写（加载时的升级迁移会把没开 f3_on 的旧值清零）
+    FW.WORLD.km.update({0: 2, 1: 1, 2: 0, 3: 6}); FW.WORLD.prefs["cache_limit"] = 2
+    P._x["f5"] = {"0:-100123456": {"t": "Some Chat", "ts": 1700000000}}
+    P._x["f6"] = {"Some Chat": {"t": "", "ts": 1700000001}}
+    txt = _exp(P)
+    d = _json.loads(txt)
+    A(d["plugin"] == "storage_tuner" and d["version"] == ns["__version__"] and d["format"] == 1)
+    A(set(d["client"]) == {"keep_media_type_0", "keep_media_type_1", "keep_media_type_2", "keep_media_type_3", "cache_limit"}, d["client"])
+    A(d["client"] == {"keep_media_type_0": 2, "keep_media_type_1": 1, "keep_media_type_2": 0, "keep_media_type_3": 6, "cache_limit": 2})
+    want = set(SRC_ST) | {"f6_t_" + x for x in ns["_SAVE_TYPES"]}
+    A(set(d["settings"]) == want, set(d["settings"]) ^ want)
+    A(all(d["settings"][k] == v for k, v in SRC_ST.items()), d["settings"])
+    A(set(d["exceptions"]) == {"f1", "f3", "f5", "f6"} and d["exceptions"]["f5"] == P._x["f5"])
+    ex = [l for l in P._logs if "[EXPORT]" in l]
+    A(len(ex) == 1 and "settings export ok v0.3.0" in ex[0] and "keys=" in ex[0], ex)
+    A(not any("Some Chat" in l or "-100123456" in l or "12h" in l for l in ex), ex)
+    A(BUL and "已复制" in BUL[-1], BUL)
+    before = P._exp_data()
+    done(P)
+    # 另一台（默认设置、客户端值不同）导入
+    P2 = hp()
+    FW.WORLD.km.update({0: 3, 1: 3, 2: 3, 3: 3}); FW.WORLD.prefs["cache_limit"] = 2147483647
+    dlg = _imp(P2, txt)
+    A(any(k == "pos" for k, _l, _c in dlg.b) and any(k == "neg" for k, _l, _c in dlg.b) and "导入" in (dlg.m or ""), dlg.m)
+    dlg.press("pos")
+    after = P2._exp_data()
+    A(after == before, {k: (before[k], after[k]) for k in before if before[k] != after[k]})
+    A(P2._dur("private") == 43200 and P2._dur("group") == 864000, "custom durations kept after client writes")
+    A(FW.WORLD.prefs["cache_limit"] == 2 and FW.WORLD.km == {0: 2, 1: 1, 2: 0, 3: 6}, (FW.WORLD.km, FW.WORLD.prefs))
+    im = [l for l in P2._logs if "[IMPORT]" in l]
+    A(len(im) == 1 and "settings import ok v0.3.0" in im[0] and "keys=" in im[0] and "changed=" in im[0], im)
+    A(not any("Some Chat" in l or "-100123456" in l for l in P2._logs), "content not logged")
+    A(not any(" ERROR " in l for l in P2._logs), [l for l in P2._logs if " ERROR " in l][:2])
+    done(P2)
+
+
+def t_import_invalid_json():
+    P = hp()
+    st0 = dict(P._st)
+    for raw in ("{not json", "", None, "[1,2]", "null"):
+        dlg = _imp(P, raw)
+        A("无法导入" in (dlg.m or "") and not any(k == "neg" for k, _l, _c in dlg.b), (raw, dlg.m))
+    A({k: v for k, v in P._st.items() if not k.startswith("d_")} == {k: v for k, v in st0.items() if not k.startswith("d_")})
+    rej = [l for l in P._logs if "[IMPORT]" in l and "rejected" in l]
+    A(len(rej) == 5 and any("invalid_json" in l for l in rej) and any("empty" in l for l in rej) and " WARN " in rej[0], rej)
+    A(not any("{not json" in l for l in P._logs))
+    done(P)
+
+
+def t_import_wrong_plugin_id():
+    P = hp()
+    good = _json.loads(_exp(P))
+    for bad in (dict(good, plugin="visual_privacy"), {k: v for k, v in good.items() if k != "plugin"}, dict(good, format=2)):
+        dlg = _imp(P, _json.dumps(bad))
+        A("无法导入" in (dlg.m or ""), dlg.m)
+    rej = [l for l in P._logs if "[IMPORT]" in l and "rejected" in l]
+    A(sum("wrong_plugin_id" in l for l in rej) == 2 and sum("bad_format" in l for l in rej) == 1, rej)
+    done(P)
+
+
+def t_import_type_errors():
+    P = hp()
+    good = _json.loads(_exp(P))
+    cases = [("settings", "f1_on", "true"), ("settings", "f1_on", 1), ("settings", "f1_mb", 300), ("settings", "f1_mb", "１００"),
+             ("settings", "f1_mb", "99999"), ("settings", "t_min", "1.5"), ("settings", "f3_group", "1.5d"),
+             ("settings", "f3_group", "１２h"), ("settings", "f1_rng", "2"), ("settings", "nope", True),
+             ("client", "cache_limit", "2"), ("client", "cache_limit", 7), ("client", "keep_media_type_0", True),
+             ("client", "keep_media_type_4", 2), ("client", "keep_media_type_1", 99)]
+    FW.WORLD.km.update({0: 2, 1: 1, 2: 0, 3: 6}); FW.WORLD.prefs["cache_limit"] = 5
+    for sec, k, v in cases:
+        bad = _json.loads(_json.dumps(good)); bad[sec][k] = v
+        dlg = _imp(P, _json.dumps(bad))
+        A("无法导入" in (dlg.m or "") and not any(kk == "neg" for kk, _l, _c in dlg.b), (sec, k, v, dlg.m))
+    for bad in (dict(good, settings=[1]), dict(good, exceptions={"f5": {"a": {"t": 1}}}), dict(good, exceptions={"f2": {}}),
+                dict(good, extra=1)):
+        dlg = _imp(P, _json.dumps(bad))
+        A("无法导入" in (dlg.m or ""), dlg.m)
+    rej = [l for l in P._logs if "[IMPORT]" in l and "rejected" in l]
+    A(len(rej) == len(cases) + 4 and all(("bad_type" in l or "unknown_key" in l) for l in rej), rej)
+    A(FW.WORLD.km == {0: 2, 1: 1, 2: 0, 3: 6} and FW.WORLD.prefs["cache_limit"] == 5)
+    A(P._st.get("f1_on") in (None, False) and P._st.get("f1_mb") in (None, "2000"), P._st)
+    done(P)
+
+
+def t_import_confirm_first():
+    P = hp()
+    FW.WORLD.km.update({0: 2, 1: 1, 2: 0, 3: 6}); FW.WORLD.prefs["cache_limit"] = 2147483647
+    d = _json.loads(_exp(P))
+    d["settings"].update({"f1_on": True, "f1_mb": "500", "f1_rng": "0", "f5_on": True}); d["client"]["keep_media_type_3"] = 3
+    d["client"]["cache_limit"] = 1                                # 客户端 300 MB < 插件 500 MB → 导入后对齐调到 2 GB
+    raw = _json.dumps(d)
+    snap = (dict(P._st), dict(FW.WORLD.km), dict(FW.WORLD.prefs))
+    dlg = _imp(P, raw)
+    A((dict(P._st), dict(FW.WORLD.km), dict(FW.WORLD.prefs)) == snap, "written before confirm")
+    dlg.press("neg")
+    A((dict(P._st), dict(FW.WORLD.km), dict(FW.WORLD.prefs)) == snap, "written after cancel")
+    A(any("[IMPORT]" in l and "cancelled" in l for l in P._logs))
+    dlg = _imp(P, raw)
+    dlg.press("pos")
+    A(P._b("f1_on", False) and P._num("f1_mb") == 500 and P._b("f5_on", False) and FW.WORLD.km[3] == 3)
+    A(FW.WORLD.prefs["cache_limit"] == 2, FW.WORLD.prefs)
+    A(any("[SET]" in l and "client cache_limit: 1 -> 2" in l for l in P._logs), [l for l in P._logs if "[SET]" in l][-3:])
+    A(any("[IMPORT]" in l and "import ok" in l for l in P._logs))
+    # 入口在插件设置页
+    items = P.create_settings()
+    A(any(getattr(i, "on_click", None) == P._export for i in items) and any(getattr(i, "on_click", None) == P._import for i in items))
+    done(P)
 
 
 TESTS = [(n[2:], f) for n, f in list(globals().items()) if n.startswith("t_") and callable(f)]

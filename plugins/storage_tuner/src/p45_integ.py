@@ -1232,7 +1232,6 @@ class _Integ:
         sel, st = int(e["v"].getSelectedIndex()), self._cap_state()
         if sel != st[0]:
             self._cap_set(sel, e["val"][sel] if sel < 2 else 0, "slider stop")
-            self._log("DEBUG", f"value saved: stop={sel} -> {self._cap_txt()}", mod="SLIDER")
 
     def _fb_change(self, sid, r, n):
         """细调条值变了（客户端每变一格调一次）：记下值；停 500 ms 后保存（手指还按着就再等，最多约 4 秒）。"""
@@ -1256,7 +1255,6 @@ class _Integ:
         except Exception as x:
             self._log_once("sl_drag", "WARN", f"isDragging unreadable: {type(x).__name__} (saving anyway)", mod="SLIDER")
         self._cap_set(r, e["val"][r], "fine bar")
-        self._log("DEBUG", f"value saved: fine bar -> {self._cap_txt()}", mod="SLIDER")
 
     def _sync_all(self, why):
         if not self._alive:

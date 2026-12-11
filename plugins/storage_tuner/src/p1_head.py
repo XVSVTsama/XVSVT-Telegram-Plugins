@@ -1,5 +1,5 @@
 """
-储存细化（Storage Tuner）0.2.20 — 补上客户端没有的储存清理规则，尽量融进客户端「存储使用情况」页，不多加弹窗
+储存细化（Storage Tuner）0.3.0 — 补上客户端没有的储存清理规则，尽量融进客户端「存储使用情况」页，不多加弹窗
 
 设置位置（设置 → 数据和存储 → 存储使用情况，CacheControlActivity）：
   - 「自动删除已缓存媒体」私聊 / 群聊 / 频道 / 动态：弹出菜单多一项「自定义…」，按小时或天输入半角整数；
@@ -8,7 +8,7 @@
     （客户端自己的 SlideIntChooseView：1–1000 MB 每格 1 MB / 100 MB–50 GB 每格 100 MB），松手后保存。
   - 滑块下面一行「清理时机」：客户端样式的弹出菜单（启动时、定时、空间不足时、立即清理一次），全是固定选项。
   - 最后一节「下载与保存文件夹」：「最近下载」「保存文件夹」两行，各自一个弹出菜单（固定选项）。
-  插件自己的设置页：界面语言、存储页入口、保存文件夹的位置和文件类型、清理记录、例外、开发者日志；
+  插件自己的设置页：导出 / 导入设置（剪贴板 JSON）、存储页入口、保存文件夹的位置和文件类型、清理记录、例外、开发者日志；
   接不进存储页（或弹出菜单 / 滑块）时多一个备用入口，清理照常进行。
 和客户端设置对齐：
   - 自定义时长比客户端这一行短时，客户端这一行调成「不比自定义更早删除」的最短一档（否则永久）。客户端给单个对话设的时长优先。
@@ -30,14 +30,14 @@
   km     CacheByChatsController.setKeepMedia(int, int) 前（选客户端自带值时取消自定义）
   slider ListAdapter.onCreateViewHolder 后（缓存上限滑块：换成三档 + 细调条，回调和触摸监听由插件处理）
   扫描、查表、删除都在插件自己的后台线程（threading.Thread / threading.Timer）里分批做；Hook 回调只做轻量的列表和文字操作。
-界面：中文（默认）/ Русский / English / فارسی；开发者日志固定英文。兼容：exteraless（主要）、Nagram XF（plugin 版）。
+界面：只有中文（0.3.0 起）；开发者日志固定英文。兼容：exteraless（主要）、Nagram XF（plugin 版）。
 """
 
 __id__ = "storage_tuner"
 __name__ = "储存细化 Storage Tuner"
-__description__ = "储存细化：在客户端「存储使用情况」页里加上自定义保留时长（小时/天）、可拖动的缓存上限（MB）、清理时机，以及下载列表和保存文件夹的自动清理。界面支持中/俄/英/波斯语。"
+__description__ = "储存细化：在客户端「存储使用情况」页里加上自定义保留时长（小时/天）、可拖动的缓存上限（MB）、清理时机，以及下载列表和保存文件夹的自动清理；可导出 / 导入设置。"
 __author__ = "@XVSVT"
-__version__ = "0.2.21"
+__version__ = "0.3.0"
 __min_version__ = "11.12.0"
 # files：扫描、删除客户端缓存目录和保存文件夹里的文件。
 # messages.read：读对话类型 / 名称（例外列表、按对话类型的保留时长）和下载列表里的消息对象。
@@ -47,6 +47,7 @@ __permissions__ = ["files", "messages.read", "hooks"]
 
 import sys
 import os
+import json
 import re
 import time
 import zlib
@@ -59,7 +60,7 @@ import traceback
 from base_plugin import BasePlugin, MethodHook
 from android_utils import run_on_ui_thread, copy_to_clipboard
 from client_utils import get_last_fragment
-from ui.settings import Header, Switch, Divider, Text, Selector, Input
+from ui.settings import Header, Switch, Divider, Text, Input
 from ui.alert import AlertDialogBuilder
 from java import jclass, dynamic_proxy, jarray
 
@@ -141,5 +142,3 @@ _ICON_MAIN = "msg_clearcache"
 _CAT_IC = {"photo": "msg_photos", "video": "msg_video", "doc": "msg_filehq", "music": "msg_media", "voice": "msg_media",
            "story": "msg_stories_save", "other": "msg_list"}
 _KIND_IC = {"private": "msg_contacts", "group": "msg_groups", "channel": "msg_channel", "story": "msg_stories_save"}
-_LANGS = ["中文", "Русский", "English", "فارسی"]
-_LANG_CODES = ["zh", "ru", "en", "fa"]

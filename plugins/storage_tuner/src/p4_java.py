@@ -286,6 +286,18 @@ class _Java:
         except Exception:
             return None
 
+    def clip_get(self):
+        """0.3.0 导入设置：读剪贴板第一项的文字（系统 clipboard 服务，和 SDK copy_to_clipboard 写入的是同一个）。"""
+        ctx = self.cls("org.telegram.messenger.ApplicationLoader").applicationContext
+        c = ctx.getSystemService("clipboard").getPrimaryClip()
+        if c is None or int(c.getItemCount()) < 1:
+            return None
+        it = c.getItemAt(0)
+        v = it.getText()
+        if v is None:
+            v = it.coerceToText(ctx)
+        return None if v is None else str(v)
+
     def dl_delete(self, a, mos):
         """UI 线程：客户端自己的「从下载列表删除」：移出列表、取消下载、删除文件、删数据库记录。"""
         lst = self.cls("java.util.ArrayList")()

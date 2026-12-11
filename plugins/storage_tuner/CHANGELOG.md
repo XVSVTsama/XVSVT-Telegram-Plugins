@@ -1,5 +1,19 @@
 # 储存细化 Storage Tuner Changelog
 
+## 0.3.0 · 2026-12-12 · 119.9 KB
+
+```text
+Feature: Export settings · plugin settings page → 导出设置 copies all settings to the clipboard as JSON
+ · Plugin settings, f5/f6 exceptions and the client storage settings the plugin writes (keep_media_type_0-3, cache_limit)
+Feature: Import settings · 导入设置 reads that JSON from the clipboard, asks for confirmation, then applies it
+ · Rejects invalid JSON, another plugin's id, unknown keys and wrong types or values (numbers: half-width integers only)
+ · Client values are written through the plugin's existing keep-media / cache-limit write path, then re-aligned with the plugin rules
+ · [EXPORT] / [IMPORT] log lines with version, key count and result or reason; contents are not logged
+Optimization: Chinese only · Russian / English / Persian texts and the language switch removed
+Optimization: Log trimmed · session banner and duplicate slider "value saved" lines removed; errors and [SET] lines kept
+Optimization: Size 149.1 KB → 119.9 KB
+```
+
 ## 0.2.21 · 2026-12-12 · 149.1 KB
 
 ```text
