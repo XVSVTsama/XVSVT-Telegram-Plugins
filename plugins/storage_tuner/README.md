@@ -1,6 +1,6 @@
 # 储存细化 Storage Tuner
 
-版本 **0.2.20** · id `storage_tuner` · 作者 @XVSVT
+版本 **0.2.21** · id `storage_tuner` · 作者 @XVSVT
 
 把客户端做不到的储存设置补进原生「存储使用情况」页，不另开设置页。
 

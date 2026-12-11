@@ -178,6 +178,7 @@ class FJ:
 src = open(PLUG, encoding="utf-8").read()
 ns = {"__name__": "plug"}
 exec(compile(src, "storage_tuner", "exec"), ns)
+REAL_J = ns["_Java"]
 ns["_Java"] = FJ
 Plugin = ns["StorageTunerPlugin"]
 _T = ns["_T"]
@@ -1521,6 +1522,84 @@ def t_device_slider_save_025():
     finally:
         DEFER[0] = False; UIQ.clear()
     done(P)
+
+
+def t_save_name_per_client():
+    """0.2.21：保存路径来源按客户端。exteraless / Nagram XF：nkmrcfg → APP_NAME；exteraGram / AyuGram（有插件分析器类）：
+    只读 exteraconfig 偏好的 customSavePath，绝不回退 APP_NAME。"""
+    class Prefs:
+        def __init__(s, d): s.d = d
+        def getString(s, k, dv): return s.d.get(k, dv)
+    AN = "com.exteragram.messenger.plugins.analyzer.AnalyzerReport"
+    def world(nk=None, ec_prefs=None, analyzer=False, app=None, exl=False):
+        files = {"nkmrcfg": nk or {}, "exteraconfig": ec_prefs or {}}
+        ctx = types.SimpleNamespace(getSharedPreferences=lambda n, m: Prefs(files.get(n, {})))
+        tbl = {"org.telegram.messenger.ApplicationLoader": types.SimpleNamespace(applicationContext=ctx)}
+        if analyzer:
+            tbl[AN] = object()
+        if app is not None:
+            tbl["com.radolyn.ayugram.AyuConstants"] = types.SimpleNamespace(APP_NAME=app)
+        J = REAL_J(); J.exl = exl
+        def cls(n):
+            if n not in tbl:
+                raise RuntimeError("ClassNotFoundException " + n)
+            return tbl[n]
+        J.cls = cls
+        return J.save_name()
+    # exteraless：照旧 nkmrcfg / APP_NAME（即使有分析器类也不改）
+    A(world(nk={"customSavePath": "exl"}, app="A", exl=True, analyzer=True) == ("exl", "app"))
+    A(world(app="exteraless", exl=True) == ("exteraless", "app"))
+    # Nagram XF
+    A(world(nk={"customSavePath": "Nagram"}, app="N") == ("Nagram", "app"))
+    A(world(app="Nagram") == ("Nagram", "app"))
+    # exteraGram
+    A(world(analyzer=True, ec_prefs={"customSavePath": "MySaves"}) == ("MySaves", "app"))
+    A(world(analyzer=True) == (None, "none"))
+    # AyuGram：读不到时不回退 APP_NAME，也不读 nkmrcfg（拒绝清理）
+    A(world(analyzer=True, app="AyuGram") == (None, "none"))
+    A(world(analyzer=True, nk={"customSavePath": "x"}, app="AyuGram") == (None, "none"))
+    A(world(analyzer=True, ec_prefs={"customSavePath": "Ayu"}, app="Other") == ("Ayu", "app"))
+
+
+def t_rows_fallback_no_pager_field():
+    """0.2.21：AyuGram 没有 cachePagerRow 字段 → 备用插入照常完成，插件行不关。"""
+    FW.CCA_CLS.fields.discard("cachePagerRow")
+    try:
+        P = hp(inline={"org.telegram.ui.CacheControlActivity$ItemInner.asInfo(String)"})
+        act = open_cca()
+        r = page_rows(act)
+        A(K_ROW("f4") in r and K_ROW("f6") in r and act.listAdapter.notified >= 1, r)
+        act.updateRows(True)
+        A(page_rows(act) == r, page_rows(act))
+        A(any("inserted after updateRows" in l for l in P._logs))
+        A(any("cachePagerRow not found" in l for l in P._logs))
+        A(not any(" ERROR " in l for l in P._logs), [l for l in P._logs if "ERROR" in l][:3])
+        done(P)
+    finally:
+        FW.CCA_CLS.fields.add("cachePagerRow")
+
+
+def t_popup_gap_fallback():
+    """0.2.21：没有两参数静态 addColoredGap 时用 GapView 自己加分隔。"""
+    added = []
+    class G:
+        def __init__(s, *a): s.a = a; s.tag = None
+        def setTag(s, k, v): s.tag = (k, v)
+    lay = types.SimpleNamespace(addView=lambda v, lp: added.append((v, lp)))
+    view = types.SimpleNamespace(getContext=lambda: "ctx")
+    T = types.SimpleNamespace(key_actionBarDefaultSubmenuSeparator=77)
+    saved = {k: FW.CLASSES.get(k) for k in ("org.telegram.ui.ActionBar.ActionBarPopupWindow$GapView", "org.telegram.ui.Components.LayoutHelper")}
+    FW.CLASSES["org.telegram.ui.ActionBar.ActionBarPopupWindow$GapView"] = G
+    FW.CLASSES["org.telegram.ui.Components.LayoutHelper"] = types.SimpleNamespace(createLinear=lambda w, h: ("lp", w, h))
+    try:
+        ns["_Integ"]._gap(lay, view, T)
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                FW.CLASSES.pop(k, None)
+            else:
+                FW.CLASSES[k] = v
+    A(len(added) == 1 and added[0][0].a == ("ctx", None, 77) and added[0][1] == ("lp", -1, 8), added)
 
 
 TESTS = [(n[2:], f) for n, f in list(globals().items()) if n.startswith("t_") and callable(f)]

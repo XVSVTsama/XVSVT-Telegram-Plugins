@@ -1,5 +1,12 @@
 # 自动翻译 Auto Chat Translate Changelog
 
+## 1.9.10 · 2026-12-12 · 150.0 KB
+```text
+Fix: Developer log INFO rows had no icon on exteraGram / AyuGram (msg_check missing there)
+ · Falls back to msg_text_check, which all four clients have
+Optimization: A few debug log lines shortened to keep the release build under 150 KB (no feature removed)
+```
+
 ## 1.9.9 · 2026-12-10 · 150.0 KB
 ```text
 Optimization: Plugin display name (__name__) is now bilingual (自动翻译 Auto Chat Translate), like all other plugins

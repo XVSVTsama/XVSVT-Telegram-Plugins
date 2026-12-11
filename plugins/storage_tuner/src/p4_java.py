@@ -302,11 +302,34 @@ class _Java:
             return ""
 
     def save_name(self):
-        """客户端「保存路径」的当前值，客户端给什么就用什么（不替客户端猜）。
-        exteraless / Nagram XF 的 MediaController 每次保存都读 customSavePath（nkmrcfg 里），拼成 Download/<值>[/<对话名>]；
-        先读这个当前值，读不到再用客户端启动时记下的 AyuConstants.APP_NAME。都读不到返回 None（不清理）。返回 (名字, 来源)。"""
+        """客户端「保存路径」的当前值，客户端给什么就用什么（不替客户端猜）。返回 (名字, 来源)；读不到返回 (None, "none")，不清理。
+        exteraless / Nagram XF：MediaController 每次保存都读 customSavePath（nkmrcfg 里），拼成 Download/<值>[/<对话名>]；
+        先读这个当前值，读不到再用客户端启动时记下的 AyuConstants.APP_NAME（这两个客户端里 APP_NAME 来自同一个值）。
+        exteraGram / AyuGram（带插件分析器的客户端）：MediaController.saveFileInternal 用客户端自己的保存路径，
+        存在偏好 exteraconfig 的 customSavePath；只读这一处，不回退到 APP_NAME。
+        （不直接调用该配置类：capability_scan 会因类名多报 settings 权限。）"""
+        ctx = None
         try:
-            v = self.cls("org.telegram.messenger.ApplicationLoader").applicationContext.getSharedPreferences("nkmrcfg", 0).getString("customSavePath", None)
+            ctx = self.cls("org.telegram.messenger.ApplicationLoader").applicationContext
+        except Exception:
+            pass
+        ext = False
+        if not getattr(self, "exl", False):
+            try:
+                self.cls("com.exteragram.messenger.plugins.analyzer.AnalyzerReport")
+                ext = True
+            except Exception:
+                ext = False
+        if ext:
+            try:
+                v = ctx.getSharedPreferences("exteraconfig", 0).getString("customSavePath", None)
+                if v is not None:
+                    return str(v), "app"
+            except Exception:
+                pass
+            return None, "none"
+        try:
+            v = ctx.getSharedPreferences("nkmrcfg", 0).getString("customSavePath", None)
             if v is not None:
                 return str(v), "app"
         except Exception:

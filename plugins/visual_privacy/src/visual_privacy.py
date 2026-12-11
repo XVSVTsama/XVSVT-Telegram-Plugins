@@ -40,7 +40,7 @@ __id__ = "visual_privacy"
 __name__ = "视觉隐私保护 Visual Privacy"
 __description__ = "视觉隐私保护：把指定范围内的照片、视频、GIF 显示为剧透遮罩，点按才看得到。只改本机显示，编辑/重发前自动还原。界面支持中/俄/英/波斯语。"
 __author__ = "@XVSVT"
-__version__ = "0.1.6"
+__version__ = "0.1.7"
 __min_version__ = "11.12.0"
 # exteraless 权限模型：hooks（Xposed Hook）+ messages.read（读消息对象、监听 NotificationCenter）
 # + messages.send：只为拿到 SendMessagesHelper 类来 Hook 编辑 / 重发、在发出前还原插件加的遮罩
@@ -3197,7 +3197,14 @@ class VisualPrivacyPlugin(BasePlugin):
         if not entries:
             items.append(Divider(text=t("log_empty")))
             return items
-        icons = {"ERROR": "msg_report", "WARN": "msg_warning", "INFO": "msg_check", "DEBUG": "msg_log"}
+        ok = "msg_check"
+        try:   # exteraGram / AyuGram have no msg_check (id 0): msg_text_check exists on all four clients
+            cx = self._cls("org.telegram.messenger.ApplicationLoader").applicationContext
+            if not int(cx.getResources().getIdentifier(ok, "drawable", cx.getPackageName()) or 0):
+                ok = "msg_text_check"
+        except Exception:
+            pass
+        icons = {"ERROR": "msg_report", "WARN": "msg_warning", "INFO": ok, "DEBUG": "msg_log"}
         for en in reversed(entries[-_LOG_SHOW:]):
             _d, ts, level, ver, body = self._head(en[0])
             tail = ""

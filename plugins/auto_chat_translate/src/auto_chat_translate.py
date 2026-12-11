@@ -37,7 +37,7 @@ __id__ = "auto_chat_translate"
 __name__ = "自动翻译 Auto Chat Translate"
 __description__ = "检测到“翻译为…”时自动开启整聊翻译；资料页简介自动翻译（译文原位显示，可切原文）。插件记录、开发者日志、翻译来源，界面支持中/俄/英/波斯语。零 Hook。"
 __author__ = "@XVSVT"
-__version__ = "1.9.9"
+__version__ = "1.9.10"
 __min_version__ = "11.12.0"
 # exteraless 权限模型：只需要 messages.read（监听 NotificationCenter）。ui 默认授予。
 __permissions__ = ["messages.read"]
@@ -1255,7 +1255,7 @@ class AutoChatTranslatePlugin(BasePlugin):
         for sc in _EXC_SCOPES:
             self._scope_sync(sc)
         self._log("INFO", f"settings {self._settings_snapshot()}")
-        self._log("INFO", f"restored sources={len(self._src)} records={len(self._recs)} log_lines={restored_lines}")
+        self._log("INFO", f"restored src={len(self._src)} rec={len(self._recs)} log={restored_lines}")
         if q_old:
             self._log("INFO", f"cleared persisted exception search keys={q_old}", mod="EXC")
         if self._repairs:
@@ -1325,9 +1325,9 @@ class AutoChatTranslatePlugin(BasePlugin):
                 ev6: lambda acc, a: self._on_profile_hint(acc, "mediaCountsDidLoad"),
             }
             self._observer = _Observer(self, handlers)
-            self._log("DEBUG", f"event ids dialogIsTranslatable={ev1} dialogTranslate={ev2} messagesDidLoad={ev3} "
-                               f"userInfoDidLoad={ev4} chatInfoDidLoad={ev5} mediaCountsDidLoad={ev6} "
-                               f"max_accounts={int(UserConfig.MAX_ACCOUNT_COUNT)}")
+            self._log("DEBUG", f"event ids isTranslatable={ev1} translate={ev2} msgsLoad={ev3} "
+                               f"userInfo={ev4} chatInfo={ev5} mediaCounts={ev6} "
+                               f"maxAcc={int(UserConfig.MAX_ACCOUNT_COUNT)}")
             self._log("DEBUG", f"bio translator available={self._bio_available()} "
                                f"languageDetector={self._safe(lambda: jclass('org.telegram.messenger.LanguageDetector').hasSupport())}")
             for account in range(int(UserConfig.MAX_ACCOUNT_COUNT)):
@@ -1572,7 +1572,7 @@ class AutoChatTranslatePlugin(BasePlugin):
                     if source == "status_menu":
                         self._bulletin(self._t("takeover_fail"))
                     self._log("WARN", f"AUTO_ON_NOOP {where}", mod="CHAT", tid=tid,
-                              steps=[("why", "toggleTranslatingDialog returned false (state changed between check and run)"),
+                              steps=[("why", "toggleTranslatingDialog returned false (state changed)"),
                                      ("after", self._snapshot(tc, dialog_id))])
             except Exception as e:
                 self._err("enable", account, dialog_id, e)
@@ -1592,7 +1592,7 @@ class AutoChatTranslatePlugin(BasePlugin):
         steps = [("origin", f"{origin} prevKnown={prev}")]
         if origin == "plugin":
             self._log("DEBUG", head, mod="CHAT", tid=getattr(self, "_toggling_tid", None),
-                      steps=steps + [("result", "IGNORE plugin's own toggle (event fired inside toggleTranslatingDialog)")])
+                      steps=steps + [("result", "IGNORE plugin's own toggle")])
             return
         # 点翻译栏 × ：setHideTranslateDialog 也会发 dialogTranslate；栏从“显示”变成“隐藏”就算一次人工操作
         try:
@@ -1616,7 +1616,7 @@ class AutoChatTranslatePlugin(BasePlugin):
             return
         elif prev is None and not value:
             self._log("DEBUG", head, mod="CHAT",
-                      steps=steps + [("result", "IGNORE first sight with value=false (cache/refresh, not a user action)")])
+                      steps=steps + [("result", "IGNORE first sight value=false (cache/refresh)")])
             return
         else:
             kind, tag = ("manual_on", "MANUAL_ON") if value else ("manual_off", "MANUAL_OFF")
@@ -1701,8 +1701,8 @@ class AutoChatTranslatePlugin(BasePlugin):
         return {"ch": _s(str(title) if title else "", _TITLE_CHARS), "chid": chid, "post": post}
 
     def _cmt_log(self, ctx):
-        return (f"channel comments thread: dialog is the linked discussion group, translation state is shared "
-                f"with it channel={ctx.get('chid') or '?'} post={ctx.get('post') or '?'}")
+        return (f"channel comments thread: shares the linked group's state "
+                f"channel={ctx.get('chid') or '?'} post={ctx.get('post') or '?'}")
 
     def _rec_title(self, r):
         """记录标题：评论区显示为「频道名 · 评论」，其他照旧用对话名。"""
@@ -1885,7 +1885,7 @@ class AutoChatTranslatePlugin(BasePlugin):
                         self.set_setting(k, v)
                         changed.append(f"{k}={v}")
         self.set_setting(self._SCOPE_VER_KEY, 2)
-        self._log("INFO", f"SCOPE migrated legacy scope keys to sub-items v2 changed=[{', '.join(changed)}]", mod="SET")
+        self._log("INFO", f"SCOPE migrated legacy keys v2 changed=[{', '.join(changed)}]", mod="SET")
 
     def _scope_sync(self, scope):
         """主项键 = 该组子项是否全开；只在不一致时写。"""
@@ -2209,7 +2209,7 @@ class AutoChatTranslatePlugin(BasePlugin):
                 res = self._bio_apply(sess)
                 if res is not False:
                     self._log("INFO", f"INPLACE {where}", mod="BIO", tid=tid,
-                              steps=[("result", "bio cell text replaced in place; toggle pill added next to the bio label"
+                              steps=[("result", "bio text replaced in place; toggle pill added"
                                       if res else "bio cell not on screen yet; applied when it is bound")])
                     return
                 why = "bio cell has no oldText/valueTextView fields"
@@ -2367,7 +2367,7 @@ class AutoChatTranslatePlugin(BasePlugin):
                     sess["tr_shown"] = str(after) if after is not None else want
                 if use_tr and shown is not None and cur == sess["orig"]:
                     self._log("DEBUG", f"INPLACE_REAPPLY {self._where(sess['acc'], sess['did'])}", mod="BIO", tid=sess.get("tid"),
-                              steps=[("result", "cell was re-bound with the original text; translation written back")])
+                              steps=[("result", "cell re-bound with original text; translation rewritten")])
             self._bio_pill(sess, cell, vt)
             return True
         finally:
@@ -3191,7 +3191,7 @@ class AutoChatTranslatePlugin(BasePlugin):
         self._man.pop(key, None)
         self._save_src()
         self.set_setting(_MAN_KEY, self._man, reload_settings=True)
-        self._log("INFO", f"MANUAL_CLEARED by user acc={account} id={dialog_id} previousSource={had}")
+        self._log("INFO", f"MANUAL_CLEARED by user acc={account} id={dialog_id} prev={had}")
         if not quiet:
             self._bulletin(self._t("man_cleared"))
 
@@ -3485,7 +3485,14 @@ class AutoChatTranslatePlugin(BasePlugin):
         if not entries:
             items.append(Divider(text=t("log_empty")))
             return items
-        icons = {"ERROR": "msg_report", "WARN": "msg_warning", "INFO": "msg_check", "DEBUG": "msg_log"}
+        ok = "msg_check"
+        try:   # exteraGram / AyuGram have no msg_check (id 0): msg_text_check exists on all four clients
+            cx = self._cls("org.telegram.messenger.ApplicationLoader").applicationContext
+            if not cx.getResources().getIdentifier(ok, "drawable", cx.getPackageName()):
+                ok = "msg_text_check"
+        except Exception:
+            pass
+        icons = {"ERROR": "msg_report", "WARN": "msg_warning", "INFO": ok, "DEBUG": "msg_log"}
         for en in reversed(entries[-_LOG_SHOW:]):
             _d, ts, level, ver, body = self._head(en[0])
             # 分支行里最后一行（└）是结论，放在副标题里
@@ -3625,7 +3632,7 @@ class AutoChatTranslatePlugin(BasePlugin):
         old = self._src.get(key)
         if old == "m":
             self._clear_manual(account, dialog_id, quiet=True)
-        self._log("INFO", f"TAKEOVER requested by user {self._where(account, dialog_id)} previousSource={old}")
+        self._log("INFO", f"TAKEOVER requested by user {self._where(account, dialog_id)} prev={old}")
         self._on_translatable(account, dialog_id, source="status_menu", force=True)
 
     def _status_text(self, account, dialog_id):

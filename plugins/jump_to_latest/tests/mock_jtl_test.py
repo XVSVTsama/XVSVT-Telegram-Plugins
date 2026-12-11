@@ -1019,6 +1019,33 @@ st = lt_run(c, 710)
 check("0.5.1 long_top: exactly one re-check scheduled, no polling", len(lt_q()) == 1)
 st["user_scrolled"] = True; ldrain()
 check("0.5.1 long_top: user touched before re-check -> re-check does nothing", c.sc == [-500 - 300 - M] and not lt_q())
+# ---- 0.5.7: chatAdapter private on exteraGram / AyuGram -> get_private_field fallback, one WARN at most
+class PrivAdChat(Chat):
+    @property
+    def chatAdapter(s): raise AttributeError("private field")
+    @chatAdapter.setter
+    def chatAdapter(s, v): pass
+_g = P._lt_measure.__func__.__globals__; _gpf = _g["get_private_field"]
+_g["get_private_field"] = lambda o, n: (o._priv_ad if n == "chatAdapter" and hasattr(o, "_priv_ad") else _gpf(o, n))
+def lt_priv(guid, cells, ad):
+    c0 = lt_chat(guid, [LMO(10), LMO(9)], cells); c = PrivAdChat(guid=guid, did=-900)
+    for k, v in vars(c0).items():
+        if k != "chatAdapter": setattr(c, k, v)
+    if ad is not None: c._priv_ad = ad
+    return c
+_cap = []; _olog = P._log
+P._log = lambda lv, msg, *a, **k: (_cap.append((lv, msg)), _olog(lv, msg, *a, **k))[1]
+c = lt_priv(720, {1: LCell(-500, 1900)}, types.SimpleNamespace(messagesStartRow=1))
+lt_run(c, 720); ldrain()
+check("0.5.7 long_top: private chatAdapter read via get_private_field -> scrolls", c.sc == [-500 - 300 - M])
+check("0.5.7 long_top: private chatAdapter -> no WARN/ERROR", not any(lv in ("WARN", "ERROR") for lv, _ in _cap))
+_cap.clear()
+for g in (721, 722, 723):
+    c = lt_priv(g, {1: LCell(-500, 1900)}, None); lt_run(c, g); ldrain()
+check("0.5.7 long_top: adapter unreadable -> no scroll, no ERROR", c.sc == [] and not any(lv == "ERROR" for lv, _ in _cap))
+check("0.5.7 long_top: adapter unreadable -> one WARN for three chats", sum("chatAdapter not readable" in m for _, m in _cap) == 1)
+P._log = _olog
+_g["get_private_field"] = _gpf
 store["long_top"] = False
 c = lt_chat(711, [LMO(10)], {1: LCell(-500, 1900)})
 lt_run(c, 711); ldrain()

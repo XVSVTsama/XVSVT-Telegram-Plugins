@@ -110,6 +110,7 @@ class StorageTunerPlugin(_Integ, BasePlugin):
         self._ui_lang = None
         self._exteraless = hasattr(self, "_exteraless_bridge_available")
         self._j = _Java()
+        self._j.exl = self._exteraless
         self._lock = threading.RLock()
         self._persist_lock = threading.Lock()
         self._busy = threading.Lock()           # 同一时间只做一件后台工作（清理或测量）

@@ -30,7 +30,7 @@ __id__ = "jump_to_latest"
 __name__ = "自动到底 Jump To Latest"
 __description__ = "打开聊天直接到最新消息；未读 @ 与回复显示在置顶栏，没有置顶时生成本地置顶栏。零 Hook，不联网。"
 __author__ = "@XVSVT"
-__version__ = "0.5.6"
+__version__ = "0.5.7"
 __min_version__ = "11.12.0"
 __permissions__ = ["messages.read"]
 
@@ -915,7 +915,10 @@ class JumpToLatestPlugin(BasePlugin):
         if i >= n:
             return None, "no message"
         lm = get_private_field(chat, "chatLayoutManager")
-        start = int(chat.chatAdapter.messagesStartRow)
+        ad = self._lt_adapter(chat)
+        if ad is None:
+            return None, "chat adapter unavailable"
+        start = int(ad.messagesStartRow)
         mo = msgs.get(i)
         v = lm.findViewByPosition(start + i)
         if v is None:
@@ -935,6 +938,17 @@ class JumpToLatestPlugin(BasePlugin):
                 k += 1
         return {"mid": self._safe(lambda: int(mo.getId()), 0), "pos": start + i, "gid": gid, "cells": cells,
                 "top": top, "h": bottom - top}, ""
+
+    def _lt_adapter(self, chat):
+        """chatAdapter: public on exteraless / Nagram XF, private on exteraGram / AyuGram.
+        Direct read first, then get_private_field; a miss is logged once per plugin load."""
+        ad = self._safe(lambda: chat.chatAdapter, None)
+        if ad is None:
+            ad = self._safe(lambda: get_private_field(chat, "chatAdapter"), None)
+        if ad is None and not getattr(self, "_lt_ad_warned", False):
+            self._lt_ad_warned = True
+            self._log("WARN", "long_top: chatAdapter not readable, long_top skipped (logged once)", mod="JUMP")
+        return ad
 
     def _lt_top(self, chat, lv):
         """列表的有效顶边（顶部栏下沿）：ChatActivity.getChatListViewPadding()（即 chatListViewPaddingTop，

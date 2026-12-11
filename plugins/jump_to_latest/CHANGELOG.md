@@ -1,5 +1,12 @@
 # 自动到底 Jump To Latest Changelog
 
+## 0.5.7 · 2026-12-12 · 144.8 KB
+```text
+Fix: "Long message from its start" (long_top) on exteraGram / AyuGram
+ · ChatActivity.chatAdapter is private there; it is now read directly first, then via get_private_field
+ · If the adapter still cannot be read, long_top is skipped with one WARN per plugin load instead of an ERROR on every jump
+```
+
 ## 0.5.6 · 2026-12-10 · 144.4 KB
 ```text
 Optimization: Plugin display name (__name__) is now bilingual (自动到底 Jump To Latest), like all other plugins

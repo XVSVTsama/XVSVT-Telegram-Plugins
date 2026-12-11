@@ -421,7 +421,10 @@ class _Integ:
             for r in reversed(rows):
                 lst.add(pos, r)
         if _VT_PAGER in vt:
-            self._fld(_CCA, "cachePagerRow").setInt(act, int(vt.index(_VT_PAGER) + sum(len(r) for _p, r in ins)))
+            try:
+                self._fld(_CCA, "cachePagerRow").setInt(act, int(vt.index(_VT_PAGER) + sum(len(r) for _p, r in ins)))
+            except Exception:   # AyuGram 没有 cachePagerRow：只跳过这一步，插件行照常
+                self._log_once("no_pager_row", "INFO", "cachePagerRow not found, pager row index left to the client", mod="HOOK")
         ad = self._get(act, _CCA, "listAdapter")
         if ad is not None:
             ad.notifyDataSetChanged()
@@ -548,6 +551,19 @@ class _Integ:
 
     # ------------------------------------------------------------ 0.2.4：插件行的弹出菜单（同客户端保留时长行的弹出菜单）
 
+    @staticmethod
+    def _gap(lay, view, T):
+        G = jclass("org.telegram.ui.ActionBar.ActionBarPopupWindow$GapView")
+        try:
+            g = G(view.getContext(), None, T.key_actionBarDefaultSubmenuSeparator)
+        except Exception:
+            g = G(view.getContext(), None)
+        try:
+            g.setTag(jclass("org.telegram.messenger.R$id").fit_width_tag, jclass("java.lang.Integer").valueOf(1))
+        except Exception:
+            pass
+        lay.addView(g, jclass("org.telegram.ui.Components.LayoutHelper").createLinear(-1, 8))
+
     def _pop(self, act, view, x, y, items):
         """items：(文字, 勾选 True/False/None, 点按后的函数, 副文字) 或 None（分隔）。0.2.6：同客户端 KeepMediaPopupView
         （ActionBarPopupWindowLayout + setFitItems + addItem，分隔 = addColoredGap），勾选 = 右侧 msg_text_check（同 ItemOptions.putCheck），
@@ -580,8 +596,11 @@ class _Integ:
             if it is None:
                 try:
                     AMI.addColoredGap(lay, None)
-                except Exception:
-                    pass
+                except Exception:   # exteraGram / AyuGram 没有这个两参数静态方法：照它的实例版自己加 GapView
+                    try:
+                        self._gap(lay, view, T)
+                    except Exception:
+                        pass
                 continue
             text, chk, fn, sub = it
             multi = sub == "\0"

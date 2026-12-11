@@ -1,5 +1,16 @@
 # 储存细化 Storage Tuner Changelog
 
+## 0.2.21 · 2026-12-12 · 149.1 KB
+
+```text
+Fix: Save folder cleanup (feature 6) reads the client's own save path on exteraGram / AyuGram
+ · exteraless / Nagram XF: unchanged (nkmrcfg customSavePath, then the client's APP_NAME)
+ · exteraGram / AyuGram: reads customSavePath from the client's exteraconfig preferences
+ · If it cannot be read, cleanup is still refused; AyuGram no longer falls back to AyuConstants.APP_NAME
+Fix: Storage page rows stay on when the client has no cachePagerRow (AyuGram fallback insert path)
+Fix: Popup menu separators on exteraGram / AyuGram (no static addColoredGap there; a GapView is added instead)
+```
+
 ## 0.2.20 · 2026-12-10 · 148.0 KB
 
 ```text

@@ -1,5 +1,12 @@
 # 视觉隐私保护 Visual Privacy Changelog
 
+## 0.1.7 · 2026-12-12 · 142.4 KB
+
+```text
+Fix: Developer log INFO rows had no icon on exteraGram / AyuGram (msg_check missing there)
+ · Falls back to msg_text_check, which all four clients have
+```
+
 ## 0.1.6 · 2026-12-10 · 142.1 KB
 
 ```text
