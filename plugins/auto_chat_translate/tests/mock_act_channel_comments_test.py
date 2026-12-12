@@ -259,10 +259,10 @@ chk("status text in plain group has no comments line", "Throne News" not in P._s
 r = {"ctx": "cmt", "ch": "Ch", "title": "G"}
 outs = []
 for i in range(4):
-    P._ui_lang = None; P._st["ui_lang"] = i
+    P._st["ui_lang"] = i
     outs.append((P._rec_title(r), P._fmt_sub(dict(r, type="supergroup")).split(" · ")[0], P._opt_msg(r)))
-chk("4 languages: titles differ and include channel", len({o[0] for o in outs}) == 4 and all("Ch" in o[0] for o in outs))
-chk("4 languages: type label + note with group", len({o[1] for o in outs}) == 4 and all("G" in o[2] for o in outs))
+chk("Chinese only: legacy ui_lang ignored, titles identical and include channel", len({o[0] for o in outs}) == 1 and all("Ch" in o[0] for o in outs))
+chk("Chinese only: type label + note with group", len({o[1] for o in outs}) == 1 and all("G" in o[2] for o in outs))
 print("   samples:", [o[0] for o in outs])
 
 print(f"{n_pass[0]} checks passed")

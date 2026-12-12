@@ -178,16 +178,16 @@ chk("ui bio: all-on summary", P._scope_summary("bio") == "、".join(L(r) for r i
 need = ("sc_contacts", "sc_noncontacts", "sc_gbasic", "sc_cmt", "sc_part", "cmt_tip", "groups", "private", "bots", "channels",
         "t_secret", "t_supergroup", "t_forum", "t_channel", "scope_none", "scope_sep")
 T = P._t.__globals__["_T"]
-chk("i18n: all scope strings in zh/ru/en/fa", all(k in T[l] for l in ("zh", "ru", "en", "fa") for k in need))
-chk("i18n: sc_part formats in 4 languages", all("2" in T[l]["sc_part"].format(n=2, m=3) and "3" in T[l]["sc_part"].format(n=2, m=3) for l in T))
-chk("i18n: cmt_tip no longer says comments count as groups", "算作群组" not in T["zh"]["cmt_tip"] and "share" in T["en"]["cmt_tip"])
-chk("i18n: cmt_note points to channel-comments item", "频道评论区" in T["zh"]["cmt_note"] and "Channel comments" in T["en"]["cmt_note"])
+chk("i18n: all scope strings present (Chinese only)", all(k in T for k in need))
+chk("i18n: sc_part formats", "2" in T["sc_part"].format(n=2, m=3) and "3" in T["sc_part"].format(n=2, m=3))
+chk("i18n: cmt_tip no longer says comments count as groups", "算作群组" not in T["cmt_tip"])
+chk("i18n: cmt_note points to channel-comments item", "频道评论区" in T["cmt_note"])
 outs = []
 for i in range(4):
-    P._ui_lang = None; P._st["ui_lang"] = i
+    P._st["ui_lang"] = i
     P._st["scope_secret"] = False; P._scope_sync("chat")
     outs.append((P._scope_summary("chat"), [getattr(it, "subtext", "") for it in P._scope_page("chat") if is_text(it)]))
-chk("i18n: summaries differ per language and partial row present", len({o[0] for o in outs}) == 4 and all(o[1] for o in outs))
+chk("i18n: legacy ui_lang ignored, summary always Chinese, partial row present", len({o[0] for o in outs}) == 1 and all(o[1] for o in outs))
 print("   samples:", [o[0] for o in outs])
 
 print(f"{n[0]} checks passed")

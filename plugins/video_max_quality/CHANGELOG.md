@@ -1,5 +1,16 @@
 # 媒体传输增强 Media Transfer Enhancer Changelog
 
+## 0.4.7 · 2026-12-12 · 20.0 KB
+```text
+Feature: Settings backup (clipboard JSON export/import)
+ · Export all 7 settings as JSON to the clipboard
+ · Import validates structure, plugin id, keys and boolean types; invalid content is rejected as a whole, valid settings apply only after a confirmation dialog
+ · Export/import/cancel/reject write English [SET] log lines recording only the item count and result
+Optimization: Back under the 20 KB cap, copy-as-is build kept
+ · 21,647 B to 19,972 B by shortening log lines, settings copy, comments and redundant expressions; credits and the full MIT license text kept intact, no feature logic changed
+ · All log lines are concise English with the version in the log title; interface stays Chinese only
+```
+
 ## 0.4.6 · 2026-12-10 · 21.6 KB
 
 ```text

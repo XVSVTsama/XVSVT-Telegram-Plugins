@@ -1,6 +1,6 @@
 # 视觉隐私保护 Visual Privacy
 
-版本 **0.1.7** · id `visual_privacy` · 作者 @XVSVT
+版本 **0.1.8** · id `visual_privacy` · 作者 @XVSVT
 
 照片、视频、GIF 自动盖上剧透遮罩，点一下才看得到。只改本机显示，不影响别人。
 

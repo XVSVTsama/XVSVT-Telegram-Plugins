@@ -1,5 +1,15 @@
 # 自动到底 Jump To Latest Changelog
 
+## 0.5.8 · 2026-12-12 · 114.6 KB
+```text
+Feature: Settings backup (clipboard JSON export/import)
+ · Export all user settings (switches, numbers, preview mode, scope, exceptions) as JSON to the clipboard
+ · Import validates structure, types and ranges; invalid content is rejected, valid settings apply only after a confirmation dialog
+ · Every setting change writes an English [SET] log line; export/import logs record only the item count and result
+Optimization: Interface is Chinese only
+ · English/Russian/Persian text tables and the language selector removed (__name__/__description__ stay bilingual); 144,393 B to 114,629 B
+```
+
 ## 0.5.7 · 2026-12-12 · 144.8 KB
 ```text
 Fix: "Long message from its start" (long_top) on exteraGram / AyuGram

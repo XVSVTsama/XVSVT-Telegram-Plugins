@@ -188,6 +188,7 @@ class AlertDialogBuilder:
     def set_message(self, m): self.msg = m
     def set_items(self, items, l): self.items = items; self.item_cb = l
     def set_positive_button(self, t, l): self.btn["pos"] = (t, l)
+    def set_negative_button(self, t, l): self.btn["neg"] = (t, l)
     def set_neutral_button(self, t, l): self.btn["neu"] = (t, l)
     def set_cancelable(self, b): pass
     def set_canceled_on_touch_outside(self, b): pass
@@ -719,18 +720,17 @@ life.onActivityStarted(None)
 check("activity counter balanced", life._n == 1)
 store["resume"] = False
 
-# settings
-for lang in range(4):
-    store["ui_lang"] = lang
-    items = P.create_settings()
-    subs = [it for it in items if getattr(it, "create_sub_fragment", None)]
-    pages = [it.create_sub_fragment() for it in subs]
-    check(f"settings lang {lang}: {len(items)} rows, {len(subs)} sub pages", len(items) > 8 and all(pages))
-    store["resume"] = True
-    check(f"settings lang {lang}: threshold row appears when resume on", any(type(it).__name__ == "Input" for it in P.create_settings()))
-    store["resume"] = False
-    check(f"settings lang {lang}: sub entries have fixed key", all(getattr(it, "key", "").startswith("act_sub_") for it in subs))
-store["ui_lang"] = 0
+# settings (0.5.8: Chinese only, no language selector; export/import rows present)
+items = P.create_settings()
+subs = [it for it in items if getattr(it, "create_sub_fragment", None)]
+pages = [it.create_sub_fragment() for it in subs]
+check(f"settings zh only: {len(items)} rows, {len(subs)} sub pages", len(items) > 8 and all(pages))
+check("settings zh only: no ui_lang selector", not any(getattr(it, "key", "") == "ui_lang" for it in items))
+check("settings: export/import rows present", {P._t("cfg_export"), P._t("cfg_import")} <= {getattr(it, "text", "") for it in items})
+store["resume"] = True
+check("settings: threshold row appears when resume on", any(type(it).__name__ == "Input" for it in P.create_settings()))
+store["resume"] = False
+check("settings: sub entries have fixed key", all(getattr(it, "key", "").startswith("act_sub_") for it in subs))
 store["sc_contact"] = False
 k1 = [getattr(it, "key", None) for it in P.create_settings() if getattr(it, "create_sub_fragment", None)]
 store["sc_contact"] = True
@@ -1082,7 +1082,7 @@ lt = [i for i in items if getattr(i, "key", None) == "long_top"]
 hj = [k for k, i in enumerate(items) if getattr(i, "text", None) == P._t("h_jump")]
 hb = [k for k, i in enumerate(items) if getattr(i, "text", None) == P._t("h_bar")]
 check("0.5.1 long_top: switch under 「到最新消息」, default on", len(lt) == 1 and lt[0].default is True and hj and hb and hj[0] < items.index(lt[0]) < hb[0])
-check("0.5.1 long_top: titles and subtitles in zh/en/ru/fa", all(ns["_T"][l].get("long_top") and ns["_T"][l].get("long_top_sub") for l in ("zh", "en", "ru", "fa")) and ns["_T"]["zh"]["long_top"] == "长消息从开头显示")
+check("0.5.8 long_top: Chinese title/subtitle only", ns["_T"].get("long_top") and ns["_T"].get("long_top_sub") and ns["_T"]["long_top"] == "长消息从开头显示")
 src = open(PLUG, encoding="utf-8").read()
 check("0.5.1: no screenshot / bitmap capture APIs", not any(x in src for x in ("PixelCopy", "drawToBitmap", "getDrawingCache", "createBitmap", "takeScreenshot", "MediaProjection")))
 for g in range(701, 716): P._chats.pop(g, None)
@@ -1254,7 +1254,7 @@ nb = [i for i in items if getattr(i, "key", None) == "native_bottom"]
 cs = [i for i in items if getattr(i, "key", None) == "cool_sec"]
 check("0.5.2 settings: native_bottom switch, default OFF", len(nb) == 1 and nb[0].default is False)
 check("0.5.2 settings: cool_sec input, default 10", len(cs) == 1 and cs[0].default == "10" and "10" in cs[0].subtext)
-check("0.5.2 strings in zh/en/ru/fa", all(ns["_T"][l].get(k) for l in ("zh", "en", "ru", "fa") for k in
+check("0.5.8 strings Chinese only", all(ns["_T"].get(k) for k in
       ("native_bottom", "native_bottom_sub", "cool_sec", "cool_sec_sub", "c_comments", "o_restore", "w_native", "w_cool", "w_late", "rec_comments", "st_parent")))
 check("0.5.2 report shows the new settings", "native_bottom=False" in P._report() and "cooldown=10s" in P._report())
 for g in list(P._chats):
@@ -1408,8 +1408,7 @@ check("0.5.3 comments: key is the thread", P._key(P._chats[1900]) == "0:-1900:c1
 cF2 = comments_chat(1901, did=-1900, thread=1900, mids=[CMO(1960, reply=1900)])
 open_c(cF2, first=0)
 check("0.5.3 comments: no plugin jump (nothing unread) -> no bar", not cF2.scrolled and P._count(P._chats[1901]) == 0)
-check("0.5.3 bar subtitle updated in zh/en/ru/fa", all("bar_sub" in ns["_T"][l] for l in ("zh", "en", "ru", "fa"))
-      and "越过" in ns["_T"]["zh"]["bar_sub"] and "scrolled past" in ns["_T"]["en"]["bar_sub"])
+check("0.5.8 bar subtitle Chinese only", "越过" in ns["_T"]["bar_sub"])
 src3 = open(PLUG, encoding="utf-8").read()
 check("0.5.3 no screenshot / bitmap / polling APIs added", not any(x in src3 for x in ("PixelCopy", "drawToBitmap", "getDrawingCache", "createBitmap", "takeScreenshot", "MediaProjection", "postDelayed(")))
 for g in list(P._chats):
@@ -1432,7 +1431,7 @@ class FakePS:
 def _sw(ep): return [i.text for i in ep if type(i).__name__ == "Switch"]
 def _inp_of(ep): return next(i for i in ep if type(i).__name__ == "Input")
 def _clear_row(ep): return next((i for i in ep if type(i).__name__ == "Text" and getattr(i, "on_click", None) and P._t("q_clear", n=0).split("（")[0] in i.text), None)
-P._exc = {}; P._idx = None; store["ui_lang"] = 0
+P._exc = {}; P._idx = None
 real_ss = ns["BasePlugin"].set_setting
 saved_ps = sys.modules.get("plugin_settings")
 root_pg, F1, F2 = object(), object(), object()
@@ -1535,8 +1534,8 @@ keys_in = _all_inputs(P.create_settings())
 check("0.5.4 every search input is transient", [k for k in keys_in if "q" in k.split("_")[-1] or "search" in k] == list(ns["_TQ_KEYS"]))
 P.set_setting("cool_sec", "12"); check("0.5.4 other inputs still persist normally", store.get("cool_sec") == "12")
 store["cool_sec"] = "10"
-check("0.5.4 clear-row text in zh/en/ru/fa", all(("q_clear" in ns["_T"][l] and "{n}" in ns["_T"][l]["q_clear"] and "q_now" in ns["_T"][l]) for l in ("zh", "en", "ru", "fa"))
-      and ns["_T"]["zh"]["q_clear"].startswith("清除搜索"))
+check("0.5.8 clear-row text Chinese only", "{n}" in ns["_T"]["q_clear"] and "q_now" in ns["_T"]
+      and ns["_T"]["q_clear"].startswith("清除搜索"))
 check("0.5.4 search logs are English and never contain the text", all("ali" not in l and "bot" not in l.split("]", 1)[-1].replace("bottom", "") for l in P._logs if "search exc_q" in l))
 check("0.5.4 version in log header", any(f" v{VER} [SET] " in l for l in P._logs))
 
@@ -1698,15 +1697,13 @@ def scope055():
     for g in (5510, 5511): P._chats.pop(g, None)
     check("0.5.5 everything back on after the tests", all(P._in_scope(c) for c in SC))
     check("0.5.5 scope logs English with version", any(f" v{VER} [SET] scope main: off basic/super/forum" in l for l in P._logs))
-    check("0.5.5 texts in zh/en/ru/fa", all(all(k in ns["_T"][l] for k in ("sc_intro", "sc_part", "sep", "sc_grp", "c_contact", "c_noncont", "c_secret", "c_basic", "c_super", "c_forum"))
-                                            and "{n}" in ns["_T"][l]["sc_part"] for l in ("zh", "en", "ru", "fa"))
-          and ns["_T"]["zh"]["sc_part"].startswith("部分开启 {n}/{m}"))
-    for lang in (1, 2, 3):
-        store["ui_lang"] = lang
-        toggle("ss_contact", False)
-        ok_l = master_text(page(), "c_pm") is not None and P._scope_sum()
-        toggle("ss_contact", True); store["ui_lang"] = 0
-        check(f"0.5.5 partial row works in language {lang}", ok_l)
+    check("0.5.8 texts Chinese only (flat _T)", all(k in ns["_T"] for k in ("sc_intro", "sc_part", "sep", "sc_grp", "c_contact", "c_noncont", "c_secret", "c_basic", "c_super", "c_forum"))
+          and "{n}" in ns["_T"]["sc_part"] and ns["_T"]["sc_part"].startswith("部分开启 {n}/{m}")
+          and not any(isinstance(v, dict) for v in ns["_T"].values()))
+    toggle("ss_contact", False)
+    ok_l = master_text(page(), "c_pm") is not None and P._scope_sum()
+    toggle("ss_contact", True)
+    check("0.5.5 partial row works (Chinese only)", ok_l)
 
 try:
     scope055()

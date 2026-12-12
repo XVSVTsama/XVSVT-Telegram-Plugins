@@ -1,6 +1,6 @@
 # 自动到底 Jump To Latest
 
-版本 **0.5.7** · id `jump_to_latest` · 作者 @XVSVT
+版本 **0.5.8** · id `jump_to_latest` · 作者 @XVSVT
 
 打开聊天直接到最新消息；未读 @ 与回复显示在置顶栏，没有置顶时生成本地置顶栏。
 

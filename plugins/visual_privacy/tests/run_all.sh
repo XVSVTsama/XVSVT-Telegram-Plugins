@@ -9,6 +9,8 @@ fail=0
 python3 -c "import sys; compile(open(sys.argv[1],encoding='utf-8').read(), sys.argv[1], 'exec')" "$PLUG" && echo "PASS compile" || { echo "FAIL compile"; fail=1; }
 out=$(python3 mock_vpp_test.py "$PLUG" 2>&1 | tail -2 | tr '\n' ' '); echo "mock_vpp_test: $out"
 case "$out" in *"ALL PASS"*) ;; *) fail=1;; esac
+out=$(python3 mock_vpp_export_import_test.py "$PLUG" 2>&1 | tail -2 | tr '\n' ' '); echo "mock_vpp_export_import_test: $out"
+case "$out" in *"ALL PASS"*) ;; *) fail=1;; esac
 for pair in "${2:-} exteraless" "${3:-} NagramXF"; do
   set -- $pair; [ $# -eq 2 ] || continue
   r=$(python3 compat_vpp_test.py "$1" "$2" "$PLUG" 2>/dev/null | grep "FAIL\|RESULT"); echo "$r"

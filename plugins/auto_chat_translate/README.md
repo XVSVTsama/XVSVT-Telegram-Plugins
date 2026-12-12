@@ -1,6 +1,6 @@
 # 自动翻译 Auto Chat Translate
 
-版本 **1.9.10** · id `auto_chat_translate` · 作者 @XVSVT
+版本 **1.9.11** · id `auto_chat_translate` · 作者 @XVSVT
 
 检测到「翻译为…」时自动替你开启整聊翻译；资料页简介自动翻译（译文原位显示，可切回原文）。
 

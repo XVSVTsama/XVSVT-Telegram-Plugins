@@ -28,20 +28,22 @@ Auto Chat Translate — 让 Telegram 的“翻译为 xx”变成真·自动翻�
     记录里显示为「频道名 · 评论」，点开回到频道里的那条帖子。
   - 新对话（1.9.3）：不在对话列表里的频道预览、第一次打开的机器人等，类型、名字、DC 从对话对象本身读
     （MessagesController 没有时读当前聊天页的 getCurrentChat / getCurrentUser），和其他对话一样按生效范围、例外处理。
-  - 设置界面语言：中文（默认）/ Русский / English / فارسی
+  - 设置界面语言：中文
+  - 设置备份（1.9.11）：全部设置导出/导入剪贴板 JSON（不含日志、记录、匿名盐等运行数据）
 
 兼容：exteraless、Nagram XF（plugin 版）、exteraGram / AyuGram（exteraGram 插件 SDK）。
 """
 
 __id__ = "auto_chat_translate"
 __name__ = "自动翻译 Auto Chat Translate"
-__description__ = "检测到“翻译为…”时自动开启整聊翻译；资料页简介自动翻译（译文原位显示，可切原文）。插件记录、开发者日志、翻译来源，界面支持中/俄/英/波斯语。零 Hook。"
+__description__ = "检测到“翻译为…”时自动开启整聊翻译；资料页简介自动翻译（译文原位显示，可切原文）。插件记录、开发者日志、翻译来源，界面为中文。零 Hook。"
 __author__ = "@XVSVT"
-__version__ = "1.9.10"
+__version__ = "1.9.11"
 __min_version__ = "11.12.0"
 # exteraless 权限模型：只需要 messages.read（监听 NotificationCenter）。ui 默认授予。
 __permissions__ = ["messages.read"]
 
+import json
 import sys
 import threading
 import time
@@ -94,727 +96,201 @@ _LOG_SHOW = 100
 _REC_SHOW = 100
 _PERSIST_DELAY = 15.0                # 日志和记录合并写入的间隔（秒），在后台线程写
 
-# ---------------------------------------------------------------- i18n (仅界面；日志固定英文)
-
-_LANGS = ["中文", "Русский", "English", "فارسی"]
+# ---------------------------------------------------------------- 界面文案（仅中文；日志固定英文）
 
 # 界面文字（中 / 俄 / 英 / 波斯）。1.8.3 起合并为一张表，不再分批追加。
+# 界面文字（仅中文；1.9.11 起去掉俄/英/波斯文案表与界面语言选择）
 _T = {
-    'zh': {
-        'st_lang_v': '原文 {a} → 译成 {b}',
-        'lang_unknown': '未识别',
-        'man_on': '有：你手动开启过翻译',
-        'man_off': '有：你手动关闭过翻译',
-        'man_hide': '有：你点 × 关过翻译栏',
-        'auto': '自动开启整聊翻译',
-        'auto_sub': '插件自己的开关，与客户端里的插件开关互相独立，两个都打开才工作',
-        'lang': '界面语言',
-        'groups': '群组',
-        'sc_contacts': '联系人',
-        'sc_noncontacts': '非联系人',
-        'sc_gbasic': '普通群组',
-        'sc_cmt': '频道评论区',
-        'sc_part': '部分开启 {n}/{m}',
-        'channels': '频道',
-        'private': '私聊',
-        'bots': '机器人',
-        'h_log': '开发者日志',
-        'log_view': '查看开发者日志',
-        'log_count': '{n} 条 · 英文',
-        'log_copy': '复制完整报告',
-        'log_clear': '清空全部日志',
-        'close': '关闭',
-        'copy': '复制',
-        'footer': '反馈问题时，打开查看开发者日志，复制完整报告发给开发者即可。',
-        'menu': '翻译状态',
-        'st_title': '翻译状态',
-        'st_type': '对话类型',
-        'st_now': '整聊翻译',
-        'st_on': '已开启',
-        'st_off': '未开启',
-        'st_by': '由谁开启',
-        'by_plugin': '插件自动开启',
-        'by_manual': '你手动开启',
-        'by_client': '客户端自动开启',
-        'by_earlier': '客户端原有状态（插件接管前已开启，或来自缓存）',
-        'st_bar': '翻译栏',
-        'bar_shown': '已出现（客户端判定需要翻译）',
-        'bar_hidden': '你点 × 关掉了',
-        'bar_no': '未出现（客户端未判定需要翻译）',
-        'st_lang': '语言',
-        'st_plugin': '插件',
-        'pl_auto_off': '不会自动开启（「翻译为…」自动开启已关闭）',
-        'pl_na': '不会自动开启（客户端翻译不可用：需在客户端开启聊天自动翻译，并且有 Premium 或使用非 Telegram 翻译源）',
-        'pl_scope': '不会自动开启（此类对话不在生效范围内）',
-        'pl_ok': '翻译栏出现时会自动开启',
-        'pl_on': '无需操作（已在翻译）',
-        'pl_man': '不会自动开启（有人工记录）',
-        'takeover_fail': '未能开启翻译',
-        'rec_count': '共 {n} 条',
-        'rec_empty': '暂无记录',
-        'rec_clear': '删除全部记录',
-        'rec_cleared': '已删除全部记录',
-        'rec_unknown_chat': '未知对话',
-        'cmt_title': '{c} · 评论',
-        't_cmt': '评论区',
-        'cmt_note': '发生在这个频道的评论区。评论区就是讨论组「{g}」，和它共用同一个翻译状态：在评论区开关翻译，讨论组里也跟着变；生效范围看「频道评论区」，例外按这个讨论组。',
-        'st_cmt': '讨论组：频道「{c}」的评论区就是这里，共用这里的翻译状态',
-        'cmt_grp': '{g}（{c} · 评论）',
-        'cmt_tip': '频道评论区与讨论组在客户端共用翻译状态，评论区开启后讨论组也显示为已翻译；例外按讨论组判断。',
-        't_private': '私聊',
-        't_bot': '机器人',
-        't_secret': '私密聊天',
-        't_group': '群组',
-        't_supergroup': '超级群组',
-        't_forum': '话题群组',
-        't_channel': '频道',
-        't_unknown': '未知',
-        'rec_intro': '没有人工记录的地方，插件看到“翻译为…”就替你点；你自己点过“翻译为…”、“显示原文”或关掉过翻译栏的地方，插件不再碰。删除某处的人工记录后，下次打开那里插件会重新代点。点按任意一条可打开对话或删除。',
-        'takeover': '删除人工记录并开启翻译',
-        'turn_on_now': '立即开启翻译',
-        'takeover_done': '已开启翻译',
-        'k_auto': '插件代点',
-        'k_mon': '人工点了翻译',
-        'k_moff': '人工点了显示原文',
-        'man_head': '人工记录（{n} 处，插件不会代点）',
-        'man_none': '暂无人工记录',
-        'tl_head': '全部记录（{n} 条）',
-        'opt_open': '打开对话',
-        'opt_clear': '删除人工记录',
-        'man_cleared': '已删除人工记录，之后翻译栏出现时插件会自动开启',
-        'man_clear_all': '删除全部人工记录',
-        'man_all_cleared': '已删除全部人工记录',
-        'st_manual': '人工记录',
-        'st_manual_yes': '有',
-        'st_manual_no': '无',
-        'opt_del': '删除这条记录',
-        'rec_deleted': '已删除这条记录',
-        'k_man': '人工记录',
-        'tl_tip': '点按一条记录可打开对话或删除它',
-        'log_on': '记录开发者日志',
-        'log_on_sub': '关闭后不再写入任何日志，已有日志保留',
-        'log_copy_sub': '含环境、设置和全部日志，发给开发者用',
-        'log_copied': '完整报告已复制',
-        'log_cleared': '已清空全部日志',
-        'log_empty': '暂无日志',
-        'log_off_note': '日志记录已关闭',
-        'log_line_copied': '这一行已复制',
-        'log_tip': '显示最近 {n} 条，最新的在最上面。每条是一次完整的判断过程，点按可查看全部分支并复制。',
-        'log_recent': '最近日志',
-        'lvl_all': '共 {n} 条 · 报错 {e} · 警告 {w}',
-        'k_mhide': '人工关掉了翻译栏',
-        'bio_auto': '自动翻译资料页简介',
-        'bio_auto_sub': '打开用户、群组或频道资料页时，简介是客户端会弹“翻译为…”的语言就自动翻译，译文直接替换资料页里的简介；点「个人简介」旁的「原文」按钮可切回原文',
-        'bio_na': '当前客户端没有可用的翻译器，此功能不可用',
-        'bio_full': '全文',
-        'bio_title': '简介译文',
-        'bio_pill_orig': '原文',
-        'bio_pill_tr': '译文',
-        'k_bio': '插件翻译了简介',
-        'exc_chat': '「翻译为…」例外设置',
-        'exc_bio': '简介翻译例外设置',
-        'exc_sum': '排除 {dc} · 具体例外 {n} 处',
-        'exc_dc_none': '无 DC',
-        'exc_intro_chat': '例外用来避免无意义的自动翻译：本来就看得懂的地方，插件不再自动点“翻译为…”。DC 例外整体排除；被 DC 排除的对话可在分类里单独设为仍自动翻译。',
-        'exc_intro_bio': '例外用来避免无意义的自动翻译：本来就看得懂的简介，插件不再自动翻译。DC 例外整体排除；被 DC 排除的对话可在分类里单独设为仍自动翻译。',
-        'h_dc': 'DC 例外',
-        'dc_item': '排除 {n}',
-        'dc_loc1': '美国迈阿密 · 多为美洲号码（如 +1）',
-        'dc_loc2': '荷兰阿姆斯特丹 · 多为部分欧洲号码',
-        'dc_loc4': '荷兰阿姆斯特丹 · 多为欧洲等地号码',
-        'dc_name0': 'DC 未知',
-        'dc_loc0': '读不到 DC 的对话 · 多为没设头像的用户、群组或频道',
-        'dc_loc5': '新加坡 · 多为亚太号码（如 +86）',
-        'dc_tip': 'DC 用客户端资料页显示 DC 的同一方法识别：用户看头像所在 DC，群组和频道优先看统计 DC，其次看头像。识别不出 DC 的（如没有头像）归入「DC 未知」，可以像其他 DC 一样整体排除。DC3 已多年不接受注册、几乎没有用户，所以不列出。',
-        'h_spec': '具体例外（{n} 处）',
-        'cat_private': '私聊',
-        'cat_bot': '机器人',
-        'cat_group': '群组',
-        'cat_channel': '频道',
-        'cat_sub': '已选 {n} 处',
-        'clr_exc': '清除所有具体例外（{n}）',
-        'clr_exc_done': '已清除所有具体例外',
-        'clr_allow': '清除所有「仍自动翻译」（{n}）',
-        'clr_allow_done': '已清除所有「仍自动翻译」',
-        'clr_all': '清除所有具体设置（{n}）',
-        'clr_all_sub': '具体例外和「仍自动翻译」一起清除',
-        'clr_all_done': '已清除所有具体设置',
-        'search': '搜索',
-        'search_sub': '点按输入名称或 @用户名',
-        'search_cur': '当前：{q}',
-        'search_clr': '清除搜索（{n} 个结果）',
-        'h_sel': '已选（{n}）',
-        'h_cov': '{dc} 已整体例外（{n}）',
-        'cov_tip': '这些对话已被 DC 例外覆盖，插件默认不自动翻译。打开开关 = 仍让插件自动翻译这里。取消该 DC 的例外后，它们恢复为普通条目。',
-        'cov_off': '⊘ {dc} 已例外 · 打开=仍自动翻译',
-        'st_exc_allow': '{n} 已整体设为例外，但此对话设为仍自动翻译',
-        'h_all': '全部（{n}）',
-        'h_found': '搜索结果（{n}）',
-        'list_more': '只显示前 {n} 个，用搜索可以找到其余的。列表来自已加载的对话，以及插件记录里出现过的地方。',
-        'list_none': '没有找到',
-        'tip_title': '建议先设置例外',
-        'tip_sub': '中文用户建议在「翻译为…」和简介里都排除 DC5',
-        'tip_body': '设置例外可以避免无意义的自动翻译。\n\n中文用户建议在「翻译为…」和简介两个例外设置里都排除 DC5：很多中文用户的账号在 DC5，这样能避开大量本来就看得懂的中文聊天和简介。\n\n也可以在具体例外里按私聊、机器人、群组、频道逐个勾选。',
-        'tip_apply': '两处都排除 DC5',
-        'tip_done': '已在两个例外设置里排除 DC5',
-        'st_exc': '例外',
-        'st_exc_dc': '{n} 已整体设为例外',
-        'st_exc_spec': '此对话已单独设为例外',
-        'st_exc_none': '无',
-        'pl_exc': '不会自动开启（此对话属于例外）',
-        'h_general': '通用',
-        'h_chat': '「翻译为…」自动开启',
-        'h_bio': '简介自动翻译',
-        'rec_view_chat': '「翻译为…」插件记录',
-        'rec_view_bio': '简介插件记录',
-        'rec_intro_bio': '这里只记录简介自动翻译：每次插件翻译了某处的简介就记一条，同一处 10 分钟内只记一条。点按可打开资料页或删除。',
-        'indep_chat': '只管聊天顶部的“翻译为…”栏，与简介互不影响。',
-        'indep_bio': '只管资料页的简介，与「翻译为…」互不影响。',
-        'h_log_entry': '日志详情',
-        'scope_chat': '「翻译为…」生效范围',
-        'scope_bio': '简介生效范围',
-        'scope_none': '未选择任何类型（不会自动翻译）',
-        'scope_sep': '、',
-        'scope_intro_chat': '选择「翻译为…」在哪些类型的对话里自动开启。和简介的生效范围分开设置。',
-        'scope_intro_bio': '选择在哪些类型的资料页自动翻译简介。和「翻译为…」的生效范围分开设置。',
-    },
-    'ru': {
-        'st_lang_v': 'оригинал {a} → на {b}',
-        'lang_unknown': 'не определён',
-        'man_on': 'есть: вы сами включили перевод',
-        'man_off': 'есть: вы сами выключили перевод',
-        'man_hide': 'есть: вы закрыли панель перевода',
-        'auto': 'Автоматически переводить чат',
-        'auto_sub': 'Собственный переключатель плагина, не зависит от переключателя в списке плагинов — работает, только если включены оба',
-        'lang': 'Язык интерфейса',
-        'groups': 'Группы',
-        'sc_contacts': 'Контакты',
-        'sc_noncontacts': 'Не контакты',
-        'sc_gbasic': 'Обычные группы',
-        'sc_cmt': 'Комментарии канала',
-        'sc_part': 'Частично {n}/{m}',
-        'channels': 'Каналы',
-        'private': 'Личные чаты',
-        'bots': 'Боты',
-        'h_log': 'Журнал разработчика',
-        'log_view': 'Открыть журнал',
-        'log_count': 'Записей: {n} · English',
-        'log_copy': 'Копировать полный отчёт',
-        'log_clear': 'Очистить весь журнал',
-        'close': 'Закрыть',
-        'copy': 'Копировать',
-        'footer': 'Чтобы сообщить о проблеме, откройте журнал и скопируйте полный отчёт.',
-        'menu': 'Статус перевода',
-        'st_title': 'Статус перевода',
-        'st_type': 'Тип чата',
-        'st_now': 'Перевод чата',
-        'st_on': 'включён',
-        'st_off': 'выключен',
-        'st_by': 'Кто включил',
-        'by_plugin': 'плагин',
-        'by_manual': 'вы',
-        'by_client': 'клиент автоматически',
-        'by_earlier': 'состояние клиента до плагина (или из кэша)',
-        'st_bar': 'Панель перевода',
-        'bar_shown': 'показана (клиент считает, что нужен перевод)',
-        'bar_hidden': 'вы закрыли её ×',
-        'bar_no': 'не показана (клиент считает, что перевод не нужен)',
-        'st_lang': 'Язык',
-        'st_plugin': 'Плагин',
-        'pl_auto_off': 'не включит (автовключение «Перевести на…» выключено)',
-        'pl_na': 'не включит (перевод в клиенте недоступен: нужна опция автоперевода и Premium либо не-Telegram переводчик)',
-        'pl_scope': 'не включит (этот тип чата вне области)',
-        'pl_ok': 'включит перевод, когда появится панель',
-        'pl_on': 'ничего не нужно (уже переводится)',
-        'pl_man': 'не включит (есть ручная запись)',
-        'takeover_fail': 'Не удалось включить перевод',
-        'rec_count': 'Записей: {n}',
-        'rec_empty': 'Пока пусто: плагин ещё ничего не включал',
-        'rec_clear': 'Удалить все записи',
-        'rec_cleared': 'Все записи удалены',
-        'rec_unknown_chat': 'Неизвестный чат',
-        'cmt_title': '{c} · комментарии',
-        't_cmt': 'комментарии',
-        'cmt_note': 'Это было в комментариях канала. Комментарии — это группа обсуждения «{g}», у них общее состояние перевода: если включить или выключить перевод в комментариях, он изменится и в группе. Область действия — «Комментарии канала», исключения — по этой группе.',
-        'st_cmt': 'Группа обсуждения: комментарии канала «{c}» — это этот чат, состояние перевода общее',
-        'cmt_grp': '{g} ({c} · комментарии)',
-        'cmt_tip': 'У комментариев канала и группы обсуждения общий перевод: включён в комментариях — группа тоже показана переведённой. Исключения — по группе.',
-        't_private': 'личный чат',
-        't_bot': 'бот',
-        't_secret': 'секретный чат',
-        't_group': 'группа',
-        't_supergroup': 'супергруппа',
-        't_forum': 'форум',
-        't_channel': 'канал',
-        't_unknown': 'неизвестно',
-        'rec_intro': 'Где нет ручной записи, плагин сам нажимает «Перевести на…». Где вы сами нажимали «Перевести» или «Показать оригинал», плагин ничего не делает. Удалите ручную запись, чтобы плагин снова взял чат.',
-        'takeover': 'Удалить запись и перевести',
-        'turn_on_now': 'Перевести сейчас',
-        'takeover_done': 'Перевод включён',
-        'k_auto': 'нажал плагин',
-        'k_mon': 'вы включили',
-        'k_moff': 'вы показали оригинал',
-        'man_head': 'Ручные записи ({n}, плагин не нажимает)',
-        'man_none': 'Ручных записей нет',
-        'tl_head': 'Все записи ({n})',
-        'opt_open': 'Открыть чат',
-        'opt_clear': 'Удалить ручную запись',
-        'man_cleared': 'Ручная запись удалена. Плагин включит перевод, когда появится панель',
-        'man_clear_all': 'Удалить все ручные записи',
-        'man_all_cleared': 'Все ручные записи удалены',
-        'st_manual': 'Ручная запись',
-        'st_manual_yes': 'есть',
-        'st_manual_no': 'нет',
-        'opt_del': 'Удалить запись',
-        'rec_deleted': 'Запись удалена',
-        'k_man': 'ручная запись',
-        'tl_tip': 'Нажмите на запись, чтобы открыть чат или удалить её',
-        'log_on': 'Вести журнал разработчика',
-        'log_on_sub': 'Если выключить, новые строки не пишутся, старые остаются',
-        'log_copy_sub': 'Окружение, настройки и весь журнал — для разработчика',
-        'log_copied': 'Отчёт скопирован',
-        'log_cleared': 'Журнал очищен',
-        'log_empty': 'Журнал пуст',
-        'log_off_note': 'Журнал выключен',
-        'log_line_copied': 'Строка скопирована',
-        'log_tip': 'Последние {n} записей, новые сверху. Каждая запись — одна проверка целиком; нажмите, чтобы увидеть все ветви и скопировать.',
-        'log_recent': 'Последние записи',
-        'lvl_all': 'Всего {n} · ошибок {e} · предупреждений {w}',
-        'k_mhide': 'вы закрыли панель перевода',
-        'bio_auto': 'Автоперевод описания профиля',
-        'bio_auto_sub': 'При открытии профиля пользователя, группы или канала описание переводится, если клиент предложил бы «Перевести на…» для этого языка. Перевод показывается прямо на месте описания; кнопка «Оригинал» рядом с подписью возвращает исходный текст',
-        'bio_na': 'В этом клиенте нет доступного переводчика, функция недоступна',
-        'bio_full': 'Полностью',
-        'bio_title': 'Перевод описания',
-        'bio_pill_orig': 'Оригинал',
-        'bio_pill_tr': 'Перевод',
-        'k_bio': 'плагин перевёл описание',
-        'exc_chat': 'Исключения для «Перевести на…»',
-        'exc_bio': 'Исключения для перевода описаний',
-        'exc_sum': 'Исключены {dc} · отдельных: {n}',
-        'exc_dc_none': 'DC нет',
-        'exc_intro_chat': 'Исключения нужны, чтобы избежать бессмысленного автоперевода: там, где вы и так всё понимаете, плагин не нажимает «Перевести на…». DC исключается целиком; для отдельных чатов в нём можно оставить автоперевод в разделах по типам.',
-        'exc_intro_bio': 'Исключения нужны, чтобы избежать бессмысленного автоперевода описаний, которые вы и так понимаете. DC исключается целиком; для отдельных чатов в нём можно оставить автоперевод в разделах по типам.',
-        'h_dc': 'Исключения по DC',
-        'dc_item': 'Исключить {n}',
-        'dc_loc1': 'Майами, США · чаще номера Америки (+1)',
-        'dc_loc2': 'Амстердам · часть европейских номеров',
-        'dc_loc4': 'Амстердам · европейские и другие номера',
-        'dc_name0': 'DC неизвестен',
-        'dc_loc0': 'Чаты, у которых DC не определить · обычно без аватара',
-        'dc_loc5': 'Сингапур · чаще номера Азии (+86 и др.)',
-        'dc_tip': 'DC определяется так же, как в профиле клиента: у пользователя по DC аватара, у групп и каналов сначала по DC статистики, потом по аватару. Если DC определить нельзя (нет аватара), чат попадает в «DC неизвестен», который можно исключить как обычный DC. DC3 не показан: он давно не принимает регистрации, и пользователей там почти нет.',
-        'h_spec': 'Отдельные исключения ({n})',
-        'cat_private': 'Личные чаты',
-        'cat_bot': 'Боты',
-        'cat_group': 'Группы',
-        'cat_channel': 'Каналы',
-        'cat_sub': 'Выбрано: {n}',
-        'clr_exc': 'Удалить все отдельные исключения ({n})',
-        'clr_exc_done': 'Все отдельные исключения удалены',
-        'clr_allow': 'Удалить все «всё же автоперевод» ({n})',
-        'clr_allow_done': 'Все «всё же автоперевод» удалены',
-        'clr_all': 'Сбросить все отдельные настройки ({n})',
-        'clr_all_sub': 'Исключения и «всё же автоперевод» вместе',
-        'clr_all_done': 'Все отдельные настройки сброшены',
-        'search': 'Поиск',
-        'search_sub': 'Нажмите, чтобы ввести название или @имя',
-        'search_cur': 'Сейчас: {q}',
-        'search_clr': 'Сбросить поиск ({n})',
-        'h_sel': 'Выбрано ({n})',
-        'h_cov': '{dc} исключён целиком ({n})',
-        'cov_tip': 'Эти чаты уже покрыты исключением DC, плагин их не переводит. Включите переключатель, чтобы плагин всё же переводил здесь автоматически. После снятия исключения DC они снова станут обычными.',
-        'cov_off': '⊘ {dc} исключён · вкл = всё же автоперевод',
-        'st_exc_allow': 'весь {n} в исключениях, но для этого чата автоперевод оставлен',
-        'h_all': 'Все ({n})',
-        'h_found': 'Найдено ({n})',
-        'list_more': 'Показаны первые {n}. Остальные можно найти поиском. Список берётся из загруженных чатов и мест из записей плагина.',
-        'list_none': 'Ничего не найдено',
-        'tip_title': 'Сначала настройте исключения',
-        'tip_sub': 'Китайским пользователям: исключить DC5 в обоих разделах',
-        'tip_body': 'Исключения помогают избежать бессмысленного автоперевода.\n\nНапример, китаеязычным пользователям советуют исключить DC5 в обоих разделах.\n\nВ отдельных исключениях можно выбрать конкретные чаты по категориям.',
-        'tip_apply': 'Исключить DC5 в обоих',
-        'tip_done': 'DC5 исключён в обоих разделах',
-        'st_exc': 'Исключение',
-        'st_exc_dc': 'весь {n} в исключениях',
-        'st_exc_spec': 'этот чат — отдельное исключение',
-        'st_exc_none': 'нет',
-        'pl_exc': 'не включит (чат в исключениях)',
-        'h_general': 'Общие',
-        'h_chat': 'Автовключение «Перевести на…»',
-        'h_bio': 'Автоперевод описания профиля',
-        'rec_view_chat': 'Записи: «Перевести на…»',
-        'rec_view_bio': 'Записи: описание профиля',
-        'rec_intro_bio': 'Здесь только автоперевод описаний: одна запись на место не чаще раза в 10 минут. Нажмите, чтобы открыть профиль или удалить.',
-        'indep_chat': 'Только панель «Перевести на…»; не зависит от описаний.',
-        'indep_bio': 'Только описание профиля; не зависит от «Перевести на…».',
-        'h_log_entry': 'Запись журнала',
-        'scope_chat': 'Где: «Перевести на…»',
-        'scope_bio': 'Где: описание профиля',
-        'scope_none': 'Ничего не выбрано (автоперевод не сработает)',
-        'scope_sep': ', ',
-        'scope_intro_chat': 'В каких чатах автоматически включать «Перевести на…». Настраивается отдельно от описаний.',
-        'scope_intro_bio': 'Для каких профилей переводить описание. Настраивается отдельно от «Перевести на…».',
-    },
-    'en': {
-        'st_lang_v': 'original {a} → into {b}',
-        'lang_unknown': 'not detected',
-        'man_on': 'yes: you turned translation on yourself',
-        'man_off': 'yes: you turned translation off yourself',
-        'man_hide': 'yes: you closed the translate bar',
-        'auto': 'Auto-enable chat translation',
-        'auto_sub': "The plugin's own switch, independent of the client's plugin toggle — both must be on",
-        'lang': 'Interface language',
-        'groups': 'Groups',
-        'sc_contacts': 'Contacts',
-        'sc_noncontacts': 'Non-contacts',
-        'sc_gbasic': 'Basic groups',
-        'sc_cmt': 'Channel comments',
-        'sc_part': 'Partly on {n}/{m}',
-        'channels': 'Channels',
-        'private': 'Private chats',
-        'bots': 'Bots',
-        'h_log': 'Developer log',
-        'log_view': 'View developer log',
-        'log_count': '{n} entries · English',
-        'log_copy': 'Copy full report',
-        'log_clear': 'Clear all logs',
-        'close': 'Close',
-        'copy': 'Copy',
-        'footer': 'To report a problem, open the developer log and copy the full report.',
-        'menu': 'Translation status',
-        'st_title': 'Translation status',
-        'st_type': 'Chat type',
-        'st_now': 'Chat translation',
-        'st_on': 'on',
-        'st_off': 'off',
-        'st_by': 'Turned on by',
-        'by_plugin': 'the plugin',
-        'by_manual': 'you',
-        'by_client': 'the client automatically',
-        'by_earlier': 'client state from before the plugin (or cache)',
-        'st_bar': 'Translate bar',
-        'bar_shown': 'shown (client says this chat needs translation)',
-        'bar_hidden': 'you closed it with ×',
-        'bar_no': 'not shown (client says no translation needed)',
-        'st_lang': 'Language',
-        'st_plugin': 'Plugin',
-        'pl_auto_off': 'will not turn it on ("Translate to…" auto-enable is off)',
-        'pl_na': 'will not turn it on (client translation unavailable: enable in-chat auto-translate, plus Premium or a non-Telegram provider)',
-        'pl_scope': 'will not turn it on (this chat type is out of scope)',
-        'pl_ok': 'will turn it on when the translate bar appears',
-        'pl_on': 'nothing to do (already translating)',
-        'pl_man': 'will not turn it on (manual record)',
-        'takeover_fail': 'Could not turn on translation',
-        'rec_count': '{n} entries',
-        'rec_empty': "Nothing yet: the plugin hasn't turned on translation anywhere",
-        'rec_clear': 'Delete all records',
-        'rec_cleared': 'All records deleted',
-        'rec_unknown_chat': 'Unknown chat',
-        'cmt_title': '{c} · comments',
-        't_cmt': 'comments',
-        'cmt_note': 'This happened in the channel comments. The comments are the discussion group “{g}” and share one translation state with it: turning translation on or off in the comments changes it in the group too. Scope uses “Channel comments”; exceptions go on this discussion group.',
-        'st_cmt': 'Discussion group: the comments of channel “{c}” are this chat and share its translation state',
-        'cmt_grp': '{g} ({c} · comments)',
-        'cmt_tip': 'Channel comments share one translation state with their discussion group: on in comments, the group shows translated too. Exceptions follow the group.',
-        't_private': 'private chat',
-        't_bot': 'bot',
-        't_secret': 'secret chat',
-        't_group': 'group',
-        't_supergroup': 'supergroup',
-        't_forum': 'forum',
-        't_channel': 'channel',
-        't_unknown': 'unknown',
-        'rec_intro': 'Where there is no manual record, the plugin taps "Translate to…" for you. Where you tapped Translate or Show original yourself, it does nothing. Clear a chat\'s manual record to hand it back to the plugin.',
-        'takeover': 'Delete record and translate',
-        'turn_on_now': 'Translate now',
-        'takeover_done': 'Translation turned on',
-        'k_auto': 'tapped by plugin',
-        'k_mon': 'you turned on',
-        'k_moff': 'you showed original',
-        'man_head': "Manual records ({n}, plugin won't tap)",
-        'man_none': 'No manual records',
-        'tl_head': 'All records ({n})',
-        'opt_open': 'Open chat',
-        'opt_clear': 'Delete manual record',
-        'man_cleared': 'Manual record deleted. The plugin will turn translation on when the bar appears',
-        'man_clear_all': 'Delete all manual records',
-        'man_all_cleared': 'All manual records cleared',
-        'st_manual': 'Manual record',
-        'st_manual_yes': 'yes',
-        'st_manual_no': 'none',
-        'opt_del': 'Delete this record',
-        'rec_deleted': 'Record deleted',
-        'k_man': 'manual record',
-        'tl_tip': 'Tap a record to open the chat or delete it',
-        'log_on': 'Record developer log',
-        'log_on_sub': 'When off, nothing new is written; existing lines stay',
-        'log_copy_sub': 'Environment, settings and the whole log, for the developer',
-        'log_copied': 'Full report copied',
-        'log_cleared': 'All logs cleared',
-        'log_empty': 'Log is empty',
-        'log_off_note': 'Logging is off',
-        'log_line_copied': 'Line copied',
-        'log_tip': 'Latest {n} entries, newest first. Each entry is one full decision; tap to see every branch and copy it.',
-        'log_recent': 'Recent lines',
-        'lvl_all': '{n} entries · {e} errors · {w} warnings',
-        'k_mhide': 'you closed the translate bar',
-        'bio_auto': 'Auto-translate profile bio',
-        'bio_auto_sub': 'When you open a user, group or channel profile, the bio is translated if its language is one the client would offer “Translate to…” for. The translation replaces the bio in place; tap “Original” next to the bio label to switch back',
-        'bio_na': 'No translator available in this client, so this feature is unavailable',
-        'bio_full': 'Full text',
-        'bio_title': 'Bio translation',
-        'bio_pill_orig': 'Original',
-        'bio_pill_tr': 'Translation',
-        'k_bio': 'plugin translated the bio',
-        'exc_chat': '“Translate to…” exceptions',
-        'exc_bio': 'Bio translation exceptions',
-        'exc_sum': 'Excluded {dc} · {n} specific',
-        'exc_dc_none': 'no DC',
-        'exc_intro_chat': 'Exceptions avoid pointless auto-translation: where you already understand the language, the plugin will not tap “Translate to…”. A DC exception covers the whole DC; inside the category pages you can still keep auto-translate for single chats it covers.',
-        'exc_intro_bio': 'Exceptions avoid pointless auto-translation of bios you already understand. A DC exception covers the whole DC; inside the category pages you can still keep auto-translate for single chats it covers.',
-        'h_dc': 'DC exceptions',
-        'dc_item': 'Exclude {n}',
-        'dc_loc1': 'Miami, USA · mostly Americas numbers (+1)',
-        'dc_loc2': 'Amsterdam · some European numbers',
-        'dc_loc4': 'Amsterdam · European and other numbers',
-        'dc_name0': 'Unknown DC',
-        'dc_loc0': 'Chats whose DC can’t be read · usually no avatar',
-        'dc_loc5': 'Singapore · mostly Asia-Pacific numbers (+86 etc.)',
-        'dc_tip': 'The DC is read the same way the client’s profile page shows it: users by their avatar DC, groups and channels by the stats DC first, then the avatar. Where no DC can be read (no avatar), the chat falls under “Unknown DC”, which can be excluded like any other DC. DC3 is not listed: it has taken no sign-ups for years and almost no one is on it.',
-        'h_spec': 'Specific exceptions ({n})',
-        'cat_private': 'Private chats',
-        'cat_bot': 'Bots',
-        'cat_group': 'Groups',
-        'cat_channel': 'Channels',
-        'cat_sub': '{n} selected',
-        'clr_exc': 'Clear all specific exceptions ({n})',
-        'clr_exc_done': 'All specific exceptions cleared',
-        'clr_allow': 'Clear all “still auto-translate” ({n})',
-        'clr_allow_done': 'All “still auto-translate” cleared',
-        'clr_all': 'Clear all per-chat settings ({n})',
-        'clr_all_sub': 'Specific exceptions and “still auto-translate” together',
-        'clr_all_done': 'All per-chat settings cleared',
-        'search': 'Search',
-        'search_sub': 'Tap to type a name or @username',
-        'search_cur': 'Now: {q}',
-        'search_clr': 'Clear search ({n} results)',
-        'h_sel': 'Selected ({n})',
-        'h_cov': '{dc} excluded as a whole ({n})',
-        'cov_tip': 'These chats are already covered by the DC exception, so the plugin skips them. Turn a switch on to still auto-translate there. Once the DC exception is removed, they become normal entries again.',
-        'cov_off': '⊘ {dc} excluded · on = still auto-translate',
-        'st_exc_allow': 'all of {n} is an exception, but this chat is kept auto-translating',
-        'h_all': 'All ({n})',
-        'h_found': 'Results ({n})',
-        'list_more': 'Showing the first {n}. Use search to find the rest. The list comes from loaded chats and places in the plugin records.',
-        'list_none': 'Nothing found',
-        'tip_title': 'Set up exceptions first',
-        'tip_sub': 'Chinese users: exclude DC5 in both "Translate to…" and bios',
-        'tip_body': 'Exceptions avoid pointless auto-translation.\n\nFor example, Chinese-speaking users are advised to exclude DC5 in both exception settings.\n\nSpecific exceptions let you pick chats by category.',
-        'tip_apply': 'Exclude DC5 in both',
-        'tip_done': 'DC5 excluded in both',
-        'st_exc': 'Exception',
-        'st_exc_dc': 'all of {n} is an exception',
-        'st_exc_spec': 'this chat is a specific exception',
-        'st_exc_none': 'none',
-        'pl_exc': 'will not turn it on (this chat is an exception)',
-        'h_general': 'General',
-        'h_chat': 'Auto "Translate to…"',
-        'h_bio': 'Auto-translate profile bio',
-        'rec_view_chat': '"Translate to…" records',
-        'rec_view_bio': 'Bio records',
-        'rec_intro_bio': 'Bio auto-translation only: one entry each time the plugin translates a bio, at most one per place every 10 minutes. Tap to open the profile or delete.',
-        'indep_chat': 'Only the "Translate to…" bar; independent from bios.',
-        'indep_bio': 'Only profile bios; independent from "Translate to…".',
-        'h_log_entry': 'Log entry',
-        'scope_chat': '"Translate to…" scope',
-        'scope_bio': 'Bio scope',
-        'scope_none': 'Nothing selected (no auto-translation)',
-        'scope_sep': ', ',
-        'scope_intro_chat': 'Which kinds of chats get "Translate to…" turned on automatically. Set separately from bios.',
-        'scope_intro_bio': 'Which kinds of profiles get their bio translated. Set separately from "Translate to…".',
-    },
-    'fa': {
-        'st_lang_v': 'اصل {a} ← به {b}',
-        'lang_unknown': 'تشخیص داده نشد',
-        'man_on': 'دارد: خودتان ترجمه را روشن کردید',
-        'man_off': 'دارد: خودتان ترجمه را خاموش کردید',
-        'man_hide': 'دارد: نوار ترجمه را بستید',
-        'auto': 'روشن کردن خودکار ترجمهٔ گفتگو',
-        'auto_sub': 'کلید خود افزونه، مستقل از کلید افزونه در فهرست افزونه\u200cهای برنامه؛ هر دو باید روشن باشند',
-        'lang': 'زبان رابط',
-        'groups': 'گروه\u200cها',
-        'sc_contacts': 'مخاطبان',
-        'sc_noncontacts': 'غیرمخاطبان',
-        'sc_gbasic': 'گروه\u200cهای عادی',
-        'sc_cmt': 'نظرات کانال',
-        'sc_part': 'بخشی روشن {n}/{m}',
-        'channels': 'کانال\u200cها',
-        'private': 'گفتگوهای خصوصی',
-        'bots': 'ربات\u200cها',
-        'h_log': 'گزارش توسعه\u200cدهنده',
-        'log_view': 'مشاهدهٔ گزارش',
-        'log_count': '{n} مورد · English',
-        'log_copy': 'کپی گزارش کامل',
-        'log_clear': 'پاک کردن همهٔ گزارش\u200cها',
-        'close': 'بستن',
-        'copy': 'کپی',
-        'footer': 'برای گزارش مشکل، گزارش توسعه\u200cدهنده را باز کنید و گزارش کامل را کپی کنید.',
-        'menu': 'وضعیت ترجمه',
-        'st_title': 'وضعیت ترجمه',
-        'st_type': 'نوع گفتگو',
-        'st_now': 'ترجمهٔ گفتگو',
-        'st_on': 'روشن',
-        'st_off': 'خاموش',
-        'st_by': 'روشن\u200cشده توسط',
-        'by_plugin': 'افزونه',
-        'by_manual': 'شما',
-        'by_client': 'خود کلاینت',
-        'by_earlier': 'وضعیت قبلی کلاینت (پیش از افزونه یا از حافظهٔ موقت)',
-        'st_bar': 'نوار ترجمه',
-        'bar_shown': 'نمایش داده شده (کلاینت ترجمه را لازم می\u200cداند)',
-        'bar_hidden': 'شما با × بستید',
-        'bar_no': 'نمایش داده نشده (کلاینت ترجمه را لازم نمی\u200cداند)',
-        'st_lang': 'زبان',
-        'st_plugin': 'افزونه',
-        'pl_auto_off': 'روشن نمی\u200cکند (روشن\u200cشدن خودکار «ترجمه به…» خاموش است)',
-        'pl_na': 'روشن نمی\u200cکند (ترجمهٔ کلاینت در دسترس نیست: ترجمهٔ خودکار گفتگو را فعال کنید، با Premium یا مترجم غیر تلگرامی)',
-        'pl_scope': 'روشن نمی\u200cکند (این نوع گفتگو خارج از محدوده است)',
-        'pl_ok': 'وقتی نوار ترجمه ظاهر شود روشن می\u200cکند',
-        'pl_on': 'کاری لازم نیست (در حال ترجمه)',
-        'pl_man': 'روشن نمی\u200cکند (سابقهٔ دستی دارد)',
-        'takeover_fail': 'روشن کردن ترجمه ممکن نشد',
-        'rec_count': '{n} مورد',
-        'rec_empty': 'هنوز چیزی نیست: افزونه جایی ترجمه را روشن نکرده است',
-        'rec_clear': 'حذف همهٔ سوابق',
-        'rec_cleared': 'همهٔ سوابق حذف شد',
-        'rec_unknown_chat': 'گفتگوی ناشناس',
-        'cmt_title': '{c} · نظرات',
-        't_cmt': 'نظرات',
-        'cmt_note': 'این در بخش نظرات کانال رخ داد. بخش نظرات همان گروه گفتگوی «{g}» است و وضعیت ترجمه با آن مشترک است: روشن یا خاموش کردن ترجمه در نظرات، در گروه هم اعمال می\u200cشود. محدوده طبق «نظرات کانال» است و استثنا روی همین گروه گفتگو است.',
-        'st_cmt': 'گروه گفتگو: نظرات کانال «{c}» همین گفتگو است و وضعیت ترجمه مشترک است',
-        'cmt_grp': '{g} ({c} · نظرات)',
-        'cmt_tip': 'نظرات کانال و گروه گفتگو یک وضعیت ترجمه دارند: روشن شدن در نظرات، گروه را هم ترجمه\u200cشده نشان می\u200cدهد. استثنا طبق گروه است.',
-        't_private': 'گفتگوی خصوصی',
-        't_bot': 'ربات',
-        't_secret': 'گفتگوی محرمانه',
-        't_group': 'گروه',
-        't_supergroup': 'سوپرگروه',
-        't_forum': 'انجمن',
-        't_channel': 'کانال',
-        't_unknown': 'ناشناس',
-        'rec_intro': 'جایی که سابقهٔ دستی نیست، افزونه «ترجمه به…» را برایتان می\u200cزند. جایی که خودتان ترجمه یا «نمایش متن اصلی» را زده\u200cاید، کاری نمی\u200cکند. سابقهٔ دستی را پاک کنید تا افزونه دوباره عمل کند.',
-        'takeover': 'حذف سابقه و ترجمه',
-        'turn_on_now': 'همین حالا ترجمه کن',
-        'takeover_done': 'ترجمه روشن شد',
-        'k_auto': 'زدهٔ افزونه',
-        'k_mon': 'شما روشن کردید',
-        'k_moff': 'شما متن اصلی را نشان دادید',
-        'man_head': 'سوابق دستی ({n}، افزونه نمی\u200cزند)',
-        'man_none': 'سابقهٔ دستی نیست',
-        'tl_head': 'همهٔ سوابق ({n})',
-        'opt_open': 'باز کردن گفتگو',
-        'opt_clear': 'حذف سابقهٔ دستی',
-        'man_cleared': 'سابقهٔ دستی حذف شد. افزونه وقتی نوار ظاهر شود ترجمه را روشن می\u200cکند',
-        'man_clear_all': 'حذف همهٔ سوابق دستی',
-        'man_all_cleared': 'همهٔ سوابق دستی پاک شد',
-        'st_manual': 'سابقهٔ دستی',
-        'st_manual_yes': 'دارد',
-        'st_manual_no': 'ندارد',
-        'opt_del': 'حذف این سابقه',
-        'rec_deleted': 'سابقه حذف شد',
-        'k_man': 'سابقهٔ دستی',
-        'tl_tip': 'برای باز کردن گفتگو یا حذف، روی سابقه بزنید',
-        'log_on': 'ثبت گزارش توسعه\u200cدهنده',
-        'log_on_sub': 'اگر خاموش باشد چیزی ثبت نمی\u200cشود؛ خطوط قبلی می\u200cمانند',
-        'log_copy_sub': 'محیط، تنظیمات و کل گزارش، برای توسعه\u200cدهنده',
-        'log_copied': 'گزارش کامل کپی شد',
-        'log_cleared': 'همهٔ گزارش\u200cها پاک شد',
-        'log_empty': 'گزارشی نیست',
-        'log_off_note': 'ثبت گزارش خاموش است',
-        'log_line_copied': 'خط کپی شد',
-        'log_tip': 'آخرین {n} مورد، جدیدترین بالا. هر مورد یک تصمیم کامل است؛ برای دیدن همهٔ شاخه\u200cها و کپی لمس کنید.',
-        'log_recent': 'خطوط اخیر',
-        'lvl_all': '{n} مورد · {e} خطا · {w} هشدار',
-        'k_mhide': 'شما نوار ترجمه را بستید',
-        'bio_auto': 'ترجمه خودکار بیوگرافی پروفایل',
-        'bio_auto_sub': 'با باز کردن پروفایل کاربر، گروه یا کانال، اگر زبان بیوگرافی از زبان\u200cهایی باشد که کلاینت برایش «ترجمه به…» نشان می\u200cدهد، ترجمه می\u200cشود. ترجمه همان\u200cجا به\u200cجای بیوگرافی نمایش داده می\u200cشود؛ با دکمهٔ «اصلی» کنار برچسب، متن اصلی برمی\u200cگردد',
-        'bio_na': 'این کلاینت مترجم در دسترس ندارد، این قابلیت در دسترس نیست',
-        'bio_full': 'متن کامل',
-        'bio_title': 'ترجمه بیوگرافی',
-        'bio_pill_orig': 'اصلی',
-        'bio_pill_tr': 'ترجمه',
-        'k_bio': 'افزونه بیوگرافی را ترجمه کرد',
-        'exc_chat': 'استثناهای «ترجمه به…»',
-        'exc_bio': 'استثناهای ترجمه بیوگرافی',
-        'exc_sum': 'مستثنا: {dc} · موارد خاص: {n}',
-        'exc_dc_none': 'بدون DC',
-        'exc_intro_chat': 'استثناها برای جلوگیری از ترجمه خودکار بی\u200cفایده است: جایی که زبان را می\u200cفهمید، افزونه «ترجمه به…» را نمی\u200cزند. استثنای DC کل آن DC را در بر می\u200cگیرد؛ در صفحه\u200cهای دسته\u200cبندی می\u200cتوانید برای گفتگوهای جداگانه ترجمهٔ خودکار را نگه دارید.',
-        'exc_intro_bio': 'استثناها برای جلوگیری از ترجمه خودکار بی\u200cفایده بیوگرافی\u200cهایی است که می\u200cفهمید. استثنای DC کل آن DC را در بر می\u200cگیرد؛ در صفحه\u200cهای دسته\u200cبندی می\u200cتوانید برای گفتگوهای جداگانه ترجمهٔ خودکار را نگه دارید.',
-        'h_dc': 'استثنای DC',
-        'dc_item': 'مستثنا کردن {n}',
-        'dc_loc1': 'میامی، آمریکا · بیشتر شماره\u200cهای قاره آمریکا (+1)',
-        'dc_loc2': 'آمستردام · بخشی از شماره\u200cهای اروپایی',
-        'dc_loc4': 'آمستردام · شماره\u200cهای اروپایی و دیگر مناطق',
-        'dc_name0': 'DC نامشخص',
-        'dc_loc0': 'گفتگوهایی که DC آن\u200cها خوانده نمی\u200cشود · معمولاً بدون آواتار',
-        'dc_loc5': 'سنگاپور · بیشتر شماره\u200cهای آسیا و اقیانوسیه (+86 و…)',
-        'dc_tip': 'DC به همان روشی خوانده می\u200cشود که صفحه پروفایل کلاینت نشان می\u200cدهد: کاربران بر اساس DC آواتار، گروه\u200cها و کانال\u200cها اول بر اساس DC آمار و سپس آواتار. جایی که DC خوانده نشود (بدون آواتار)، گفتگو در «DC نامشخص» قرار می\u200cگیرد که مانند DCهای دیگر قابل استثناست. DC3 نمایش داده نمی\u200cشود: سال\u200cهاست ثبت\u200cنام نمی\u200cپذیرد و تقریباً کاربری ندارد.',
-        'h_spec': 'استثناهای خاص ({n})',
-        'cat_private': 'گفتگوهای خصوصی',
-        'cat_bot': 'ربات\u200cها',
-        'cat_group': 'گروه\u200cها',
-        'cat_channel': 'کانال\u200cها',
-        'cat_sub': '{n} انتخاب شده',
-        'clr_exc': 'پاک کردن همه استثناهای خاص ({n})',
-        'clr_exc_done': 'همه استثناهای خاص پاک شد',
-        'clr_allow': 'پاک کردن همه «همچنان ترجمهٔ خودکار» ({n})',
-        'clr_allow_done': 'همه «همچنان ترجمهٔ خودکار» پاک شد',
-        'clr_all': 'پاک کردن همه تنظیمات تک\u200cگفتگو ({n})',
-        'clr_all_sub': 'استثناهای خاص و «همچنان ترجمهٔ خودکار» با هم',
-        'clr_all_done': 'همه تنظیمات تک\u200cگفتگو پاک شد',
-        'search': 'جستجو',
-        'search_sub': 'برای نوشتن نام یا @نام\u200cکاربری بزنید',
-        'search_cur': 'اکنون: {q}',
-        'search_clr': 'پاک کردن جستجو ({n} نتیجه)',
-        'h_sel': 'انتخاب\u200cشده ({n})',
-        'h_cov': '{dc} به\u200cطور کامل مستثنا ({n})',
-        'cov_tip': 'این گفتگوها با استثنای DC پوشش داده شده\u200cاند و افزونه خودکار ترجمه نمی\u200cکند. با روشن کردن کلید، افزونه همچنان این\u200cجا را خودکار ترجمه می\u200cکند. پس از برداشتن استثنای DC، دوباره موارد عادی می\u200cشوند.',
-        'cov_off': '⊘ {dc} مستثنا · روشن = همچنان ترجمهٔ خودکار',
-        'st_exc_allow': 'کل {n} استثناست، اما این گفتگو همچنان خودکار ترجمه می\u200cشود',
-        'h_all': 'همه ({n})',
-        'h_found': 'نتایج ({n})',
-        'list_more': 'فقط {n} مورد اول نمایش داده می\u200cشود؛ بقیه را با جستجو پیدا کنید. فهرست از گفتگوهای بارگذاری\u200cشده و مکان\u200cهای ثبت\u200cشده افزونه است.',
-        'list_none': 'چیزی پیدا نشد',
-        'tip_title': 'اول استثناها را تنظیم کنید',
-        'tip_sub': 'کاربران چینی: DC5 را در هر دو بخش مستثنا کنید',
-        'tip_body': 'استثناها از ترجمه خودکار بی\u200cفایده جلوگیری می\u200cکنند.\n\nبرای مثال به کاربران چینی\u200cزبان توصیه می\u200cشود DC5 را در هر دو بخش مستثنا کنند.\n\nدر استثناهای خاص می\u200cتوانید گفتگوها را بر اساس دسته انتخاب کنید.',
-        'tip_apply': 'DC5 در هر دو مستثنا شود',
-        'tip_done': 'DC5 در هر دو بخش مستثنا شد',
-        'st_exc': 'استثنا',
-        'st_exc_dc': 'کل {n} استثناست',
-        'st_exc_spec': 'این گفتگو جداگانه استثناست',
-        'st_exc_none': 'ندارد',
-        'pl_exc': 'روشن نمی\u200cکند (این گفتگو استثناست)',
-        'h_general': 'عمومی',
-        'h_chat': 'روشن\u200cکردن خودکار «ترجمه به…»',
-        'h_bio': 'ترجمهٔ خودکار بیو',
-        'rec_view_chat': 'سوابق «ترجمه به…»',
-        'rec_view_bio': 'سوابق بیو',
-        'rec_intro_bio': 'فقط ترجمهٔ خودکار بیو: هر بار یک مورد، برای هر جا حداکثر هر ۱۰ دقیقه یک بار. برای باز کردن پروفایل یا حذف لمس کنید.',
-        'indep_chat': 'فقط نوار «ترجمه به…»؛ مستقل از بیو.',
-        'indep_bio': 'فقط بیو پروفایل؛ مستقل از «ترجمه به…».',
-        'h_log_entry': 'جزئیات گزارش',
-        'scope_chat': 'محدودهٔ «ترجمه به…»',
-        'scope_bio': 'محدودهٔ بیو',
-        'scope_none': 'هیچ نوعی انتخاب نشده (ترجمهٔ خودکار انجام نمی\u200cشود)',
-        'scope_sep': '، ',
-        'scope_intro_chat': '«ترجمه به…» در چه نوع گفتگوهایی خودکار روشن شود. جدا از بیو تنظیم می\u200cشود.',
-        'scope_intro_bio': 'بیو در چه نوع پروفایل\u200cهایی ترجمه شود. جدا از «ترجمه به…» تنظیم می\u200cشود.',
-    },
+    'st_lang_v': '原文 {a} → 译成 {b}',
+    'lang_unknown': '未识别',
+    'man_on': '有：你手动开启过翻译',
+    'man_off': '有：你手动关闭过翻译',
+    'man_hide': '有：你点 × 关过翻译栏',
+    'auto': '自动开启整聊翻译',
+    'auto_sub': '插件自己的开关，与客户端里的插件开关互相独立，两个都打开才工作',
+    'groups': '群组',
+    'sc_contacts': '联系人',
+    'sc_noncontacts': '非联系人',
+    'sc_gbasic': '普通群组',
+    'sc_cmt': '频道评论区',
+    'sc_part': '部分开启 {n}/{m}',
+    'channels': '频道',
+    'private': '私聊',
+    'bots': '机器人',
+    'h_log': '开发者日志',
+    'log_view': '查看开发者日志',
+    'log_count': '{n} 条 · 英文',
+    'log_copy': '复制完整报告',
+    'log_clear': '清空全部日志',
+    'close': '关闭',
+    'copy': '复制',
+    'footer': '反馈问题时，打开查看开发者日志，复制完整报告发给开发者即可。',
+    'menu': '翻译状态',
+    'st_title': '翻译状态',
+    'st_type': '对话类型',
+    'st_now': '整聊翻译',
+    'st_on': '已开启',
+    'st_off': '未开启',
+    'st_by': '由谁开启',
+    'by_plugin': '插件自动开启',
+    'by_manual': '你手动开启',
+    'by_client': '客户端自动开启',
+    'by_earlier': '客户端原有状态（插件接管前已开启，或来自缓存）',
+    'st_bar': '翻译栏',
+    'bar_shown': '已出现（客户端判定需要翻译）',
+    'bar_hidden': '你点 × 关掉了',
+    'bar_no': '未出现（客户端未判定需要翻译）',
+    'st_lang': '语言',
+    'st_plugin': '插件',
+    'pl_auto_off': '不会自动开启（「翻译为…」自动开启已关闭）',
+    'pl_na': '不会自动开启（客户端翻译不可用：需在客户端开启聊天自动翻译，并且有 Premium 或使用非 Telegram 翻译源）',
+    'pl_scope': '不会自动开启（此类对话不在生效范围内）',
+    'pl_ok': '翻译栏出现时会自动开启',
+    'pl_on': '无需操作（已在翻译）',
+    'pl_man': '不会自动开启（有人工记录）',
+    'takeover_fail': '未能开启翻译',
+    'rec_count': '共 {n} 条',
+    'rec_empty': '暂无记录',
+    'rec_clear': '删除全部记录',
+    'rec_cleared': '已删除全部记录',
+    'rec_unknown_chat': '未知对话',
+    'cmt_title': '{c} · 评论',
+    't_cmt': '评论区',
+    'cmt_note': '发生在这个频道的评论区。评论区就是讨论组「{g}」，和它共用同一个翻译状态：在评论区开关翻译，讨论组里也跟着变；生效范围看「频道评论区」，例外按这个讨论组。',
+    'st_cmt': '讨论组：频道「{c}」的评论区就是这里，共用这里的翻译状态',
+    'cmt_grp': '{g}（{c} · 评论）',
+    'cmt_tip': '频道评论区与讨论组在客户端共用翻译状态，评论区开启后讨论组也显示为已翻译；例外按讨论组判断。',
+    't_private': '私聊',
+    't_bot': '机器人',
+    't_secret': '私密聊天',
+    't_group': '群组',
+    't_supergroup': '超级群组',
+    't_forum': '话题群组',
+    't_channel': '频道',
+    't_unknown': '未知',
+    'rec_intro': '没有人工记录的地方，插件看到“翻译为…”就替你点；你自己点过“翻译为…”、“显示原文”或关掉过翻译栏的地方，插件不再碰。删除某处的人工记录后，下次打开那里插件会重新代点。点按任意一条可打开对话或删除。',
+    'takeover': '删除人工记录并开启翻译',
+    'turn_on_now': '立即开启翻译',
+    'takeover_done': '已开启翻译',
+    'k_auto': '插件代点',
+    'k_mon': '人工点了翻译',
+    'k_moff': '人工点了显示原文',
+    'man_head': '人工记录（{n} 处，插件不会代点）',
+    'man_none': '暂无人工记录',
+    'tl_head': '全部记录（{n} 条）',
+    'opt_open': '打开对话',
+    'opt_clear': '删除人工记录',
+    'man_cleared': '已删除人工记录，之后翻译栏出现时插件会自动开启',
+    'man_clear_all': '删除全部人工记录',
+    'man_all_cleared': '已删除全部人工记录',
+    'st_manual': '人工记录',
+    'st_manual_yes': '有',
+    'st_manual_no': '无',
+    'opt_del': '删除这条记录',
+    'rec_deleted': '已删除这条记录',
+    'k_man': '人工记录',
+    'tl_tip': '点按一条记录可打开对话或删除它',
+    'log_on': '记录开发者日志',
+    'log_on_sub': '关闭后不再写入任何日志，已有日志保留',
+    'log_copy_sub': '含环境、设置和全部日志，发给开发者用',
+    'log_copied': '完整报告已复制',
+    'log_cleared': '已清空全部日志',
+    'log_empty': '暂无日志',
+    'log_off_note': '日志记录已关闭',
+    'log_line_copied': '这一行已复制',
+    'log_tip': '显示最近 {n} 条，最新的在最上面。每条是一次完整的判断过程，点按可查看全部分支并复制。',
+    'log_recent': '最近日志',
+    'lvl_all': '共 {n} 条 · 报错 {e} · 警告 {w}',
+    'k_mhide': '人工关掉了翻译栏',
+    'bio_auto': '自动翻译资料页简介',
+    'bio_auto_sub': '打开用户、群组或频道资料页时，简介是客户端会弹“翻译为…”的语言就自动翻译，译文直接替换资料页里的简介；点「个人简介」旁的「原文」按钮可切回原文',
+    'bio_na': '当前客户端没有可用的翻译器，此功能不可用',
+    'bio_full': '全文',
+    'bio_title': '简介译文',
+    'bio_pill_orig': '原文',
+    'bio_pill_tr': '译文',
+    'k_bio': '插件翻译了简介',
+    'exc_chat': '「翻译为…」例外设置',
+    'exc_bio': '简介翻译例外设置',
+    'exc_sum': '排除 {dc} · 具体例外 {n} 处',
+    'exc_dc_none': '无 DC',
+    'exc_intro_chat': '例外用来避免无意义的自动翻译：本来就看得懂的地方，插件不再自动点“翻译为…”。DC 例外整体排除；被 DC 排除的对话可在分类里单独设为仍自动翻译。',
+    'exc_intro_bio': '例外用来避免无意义的自动翻译：本来就看得懂的简介，插件不再自动翻译。DC 例外整体排除；被 DC 排除的对话可在分类里单独设为仍自动翻译。',
+    'h_dc': 'DC 例外',
+    'dc_item': '排除 {n}',
+    'dc_loc1': '美国迈阿密 · 多为美洲号码（如 +1）',
+    'dc_loc2': '荷兰阿姆斯特丹 · 多为部分欧洲号码',
+    'dc_loc4': '荷兰阿姆斯特丹 · 多为欧洲等地号码',
+    'dc_name0': 'DC 未知',
+    'dc_loc0': '读不到 DC 的对话 · 多为没设头像的用户、群组或频道',
+    'dc_loc5': '新加坡 · 多为亚太号码（如 +86）',
+    'dc_tip': 'DC 用客户端资料页显示 DC 的同一方法识别：用户看头像所在 DC，群组和频道优先看统计 DC，其次看头像。识别不出 DC 的（如没有头像）归入「DC 未知」，可以像其他 DC 一样整体排除。DC3 已多年不接受注册、几乎没有用户，所以不列出。',
+    'h_spec': '具体例外（{n} 处）',
+    'cat_private': '私聊',
+    'cat_bot': '机器人',
+    'cat_group': '群组',
+    'cat_channel': '频道',
+    'cat_sub': '已选 {n} 处',
+    'clr_exc': '清除所有具体例外（{n}）',
+    'clr_exc_done': '已清除所有具体例外',
+    'clr_allow': '清除所有「仍自动翻译」（{n}）',
+    'clr_allow_done': '已清除所有「仍自动翻译」',
+    'clr_all': '清除所有具体设置（{n}）',
+    'clr_all_sub': '具体例外和「仍自动翻译」一起清除',
+    'clr_all_done': '已清除所有具体设置',
+    'search': '搜索',
+    'search_sub': '点按输入名称或 @用户名',
+    'search_cur': '当前：{q}',
+    'search_clr': '清除搜索（{n} 个结果）',
+    'h_sel': '已选（{n}）',
+    'h_cov': '{dc} 已整体例外（{n}）',
+    'cov_tip': '这些对话已被 DC 例外覆盖，插件默认不自动翻译。打开开关 = 仍让插件自动翻译这里。取消该 DC 的例外后，它们恢复为普通条目。',
+    'cov_off': '⊘ {dc} 已例外 · 打开=仍自动翻译',
+    'st_exc_allow': '{n} 已整体设为例外，但此对话设为仍自动翻译',
+    'h_all': '全部（{n}）',
+    'h_found': '搜索结果（{n}）',
+    'list_more': '只显示前 {n} 个，用搜索可以找到其余的。列表来自已加载的对话，以及插件记录里出现过的地方。',
+    'list_none': '没有找到',
+    'tip_title': '建议先设置例外',
+    'tip_sub': '中文用户建议在「翻译为…」和简介里都排除 DC5',
+    'tip_body': '设置例外可以避免无意义的自动翻译。\n\n中文用户建议在「翻译为…」和简介两个例外设置里都排除 DC5：很多中文用户的账号在 DC5，这样能避开大量本来就看得懂的中文聊天和简介。\n\n也可以在具体例外里按私聊、机器人、群组、频道逐个勾选。',
+    'tip_apply': '两处都排除 DC5',
+    'tip_done': '已在两个例外设置里排除 DC5',
+    'st_exc': '例外',
+    'st_exc_dc': '{n} 已整体设为例外',
+    'st_exc_spec': '此对话已单独设为例外',
+    'st_exc_none': '无',
+    'pl_exc': '不会自动开启（此对话属于例外）',
+    'h_general': '通用',
+    'h_chat': '「翻译为…」自动开启',
+    'h_bio': '简介自动翻译',
+    'rec_view_chat': '「翻译为…」插件记录',
+    'rec_view_bio': '简介插件记录',
+    'rec_intro_bio': '这里只记录简介自动翻译：每次插件翻译了某处的简介就记一条，同一处 10 分钟内只记一条。点按可打开资料页或删除。',
+    'indep_chat': '只管聊天顶部的“翻译为…”栏，与简介互不影响。',
+    'indep_bio': '只管资料页的简介，与「翻译为…」互不影响。',
+    'h_log_entry': '日志详情',
+    'scope_chat': '「翻译为…」生效范围',
+    'scope_bio': '简介生效范围',
+    'scope_none': '未选择任何类型（不会自动翻译）',
+    'scope_sep': '、',
+    'scope_intro_chat': '选择「翻译为…」在哪些类型的对话里自动开启。和简介的生效范围分开设置。',
+    'scope_intro_bio': '选择在哪些类型的资料页自动翻译简介。和「翻译为…」的生效范围分开设置。',
+    'h_cfg': '设置备份',
+    'cfg_export': '导出设置到剪贴板',
+    'cfg_export_sub': '全部设置（含例外）写成 JSON 复制到剪贴板',
+    'cfg_import': '从剪贴板导入设置',
+    'cfg_import_sub': '读取剪贴板里的设置 JSON，校验通过并确认后覆盖当前设置',
+    'cfg_exported': '已导出 {n} 项设置到剪贴板',
+    'cfg_export_fail': '导出失败',
+    'cfg_bad': '导入失败：剪贴板内容不是有效的设置 JSON',
+    'cfg_confirm_title': '导入设置',
+    'cfg_confirm': '将覆盖当前设置（共 {n} 项），确定导入？',
+    'cfg_apply': '导入',
+    'cfg_cancel': '取消',
+    'cfg_done': '已导入 {n} 项设置',
 }
 
-_LANG_CODES = ["zh", "ru", "en", "fa"]
 
 
 _EXC_SCOPES = ("chat", "bio")
@@ -1126,7 +602,7 @@ class AutoChatTranslatePlugin(BasePlugin):
 
     # ============================================================ settings access
     # exteraless：插件自己每写一次设置，Python 端的设置缓存就整体作废，之后每个 get_setting 都是一次 JNI。
-    # 生成设置页时同一个键会被读上千次（例如每句界面文字都要读一次 ui_lang），所以生成期间做一个短缓存。
+    # 生成设置页时同一个键会被读上千次，所以生成期间做一个短缓存。
 
     _MEMO_TYPES = (bool, int, float, str, type(None))
 
@@ -1150,8 +626,6 @@ class AutoChatTranslatePlugin(BasePlugin):
             # exteraless 点「完成」时先经这里存值，再调 on_change：不落盘，on_change（_exc_search）记进内存
             return None
         self._memo = None
-        if key == "ui_lang":
-            self._ui_lang = None
         return super().set_setting(key, value, reload_settings)
 
     # ============================================================ lifecycle
@@ -1170,8 +644,7 @@ class AutoChatTranslatePlugin(BasePlugin):
         self._repairs = []           # 加载时修复过的已保存数据，session start 后写进日志
         self._memo = None            # 设置页生成期间的 get_setting 缓存，见 get_setting
         self._memo_until = 0.0
-        self._ui_lang = None
-        self._lname = {}             # (语言代码, 界面语言) -> 显示名，避免每行一次 JNI
+        self._lname = {}             # (语言代码, "zh") -> 显示名，避免每行一次 JNI
         self._dlg_idx = None         # (建立时间, {分类: [...]})
         self._dlg_meta = {}          # acc:did -> (dc, username)
         self._dlg_building = False
@@ -1397,21 +870,12 @@ class AutoChatTranslatePlugin(BasePlugin):
     def _auto(self):
         return bool(self.get_setting("enabled", True))
 
-    def _lang(self):
-        if self._ui_lang is None:
-            try:
-                i = int(self.get_setting("ui_lang", 0))
-            except Exception:
-                i = 0
-            self._ui_lang = _LANG_CODES[i] if 0 <= i < len(_LANG_CODES) else "zh"
-        return self._ui_lang
-
     def _t(self, key, **kw):
-        s = _T.get(self._lang(), _T["zh"]).get(key) or _T["zh"].get(key, key)
+        s = _T.get(key, key)
         return s.format(**kw) if kw else s
 
     def _settings_snapshot(self):
-        keys = (("enabled", True), ("bio_auto", True), ("ui_lang", 0))
+        keys = (("enabled", True), ("bio_auto", True))
         dcs = {sc: [n for n in _DCS if self.get_setting(f"{sc}_dc{n}", False)] for sc in _EXC_SCOPES}
         excs = {sc: len(getattr(self, "_excs", {}).get(sc, {})) for sc in _EXC_SCOPES}
         scopes = {sc: [c for c in self._SCOPE_ITEMS[sc] if self._scope_on(sc, c)] for sc in _EXC_SCOPES}
@@ -2667,7 +2131,7 @@ class AutoChatTranslatePlugin(BasePlugin):
 
     def _exc_summary(self, scope):
         dcs = [self._dcn(n) for n in _DCS if self.get_setting(f"{scope}_dc{n}", False)]
-        return self._t("exc_sum", dc=("、" if self._lang() == "zh" else ", ").join(dcs) if dcs else self._t("exc_dc_none"), n=len(self._excs[scope]))
+        return self._t("exc_sum", dc="、".join(dcs) if dcs else self._t("exc_dc_none"), n=len(self._excs[scope]))
 
     def _exc_page(self, scope):
         t = self._t
@@ -2873,13 +2337,13 @@ class AutoChatTranslatePlugin(BasePlugin):
         cur = k in self._excs[scope]  # 显示以例外列表为准；清除全部时已同步把开关键写回 False
         tk = "t_" + str(ctype)
         return Switch(key=skey, text=title, default=cur,
-                      subtext=self._t(tk) if tk in _T["zh"] else None,
+                      subtext=self._t(tk) if tk in _T else None,
                       on_change=lambda v=None, *a: self._exc_toggle(scope, k, title, ctype, v))
 
     def _allow_switch(self, scope, k, title, ctype, dc):
         cur = k in self._allows[scope]
         tk = "t_" + str(ctype)
-        typ = self._t(tk) if tk in _T["zh"] else ""
+        typ = self._t(tk) if tk in _T else ""
         sub = self._t("cov_off", dc=self._dcn(dc))  # 副标题固定：开关本身已显示状态
         return Switch(key=f"a_{scope}_{k}", text=title, default=cur, icon="msg_filled_blocked",
                       subtext=(typ + " · " + sub) if typ else sub,
@@ -3058,7 +2522,7 @@ class AutoChatTranslatePlugin(BasePlugin):
     def _lang_name(self, code):
         if not code or code in ("?", "und"):
             return "?"
-        ck = (code, self._lang())
+        ck = (code, "zh")
         hit = self._lname.get(ck)
         if hit is None:
             try:
@@ -3076,7 +2540,7 @@ class AutoChatTranslatePlugin(BasePlugin):
         t = self._t
         ts = r.get("ts", 0)
         tk = "t_cmt" if r.get("ctx") == "cmt" else "t_" + str(r.get("type", "unknown"))
-        parts = [t(tk) if tk in _T["zh"] else str(r.get("type", "?"))]
+        parts = [t(tk) if tk in _T else str(r.get("type", "?"))]
         if with_kind:
             parts.append(t({"manual_on": "k_mon", "manual_off": "k_moff", "manual_hide": "k_mhide", "manual": "k_man", "bio": "k_bio"}.get(r.get("kind"), "k_auto")))
         if ts:
@@ -3705,7 +3169,7 @@ class AutoChatTranslatePlugin(BasePlugin):
         tkey = "t_" + ctype
         lch = self._linked_channel(mc, dialog_id)
         lines = [
-            f"{self._t('st_type')}: {self._t(tkey) if tkey in _T['zh'] else ctype}",
+            f"{self._t('st_type')}: {self._t(tkey) if tkey in _T else ctype}",
         ] + ([self._t("st_cmt", c=lch)] if lch else []) + [
             f"{self._t('st_now')}: {self._t('st_on') if on else self._t('st_off')}",
         ] + ([f"{self._t('st_by')}: {by}"] if by else []) + [
@@ -3745,17 +3209,151 @@ class AutoChatTranslatePlugin(BasePlugin):
         except Exception as e:
             self._err("alert", None, None, e)
 
-    # ============================================================ settings change callbacks
+    # ---------------------------------------------------------- 设置备份（1.9.11：剪贴板 JSON 导出/导入）
+    # 只导出用户设置：总开关、简介开关、开发者日志开关、两套生效范围子项、两套 DC 例外开关、
+    # 两套具体例外与仍自动翻译。运行数据（日志、记录、翻译来源、人工记录、anon_salt、ui_rev、
+    # x_*/a_* 派生勾选、搜索词、旧版 ui_lang）不导出。日志只记数量与结果，不记内容。
+    _CFG_BOOL = (("enabled", True), ("bio_auto", True), ("dev_log", True))
 
-    def _on_lang_change(self, value=None, *args):
+    def _cfg_bool_keys(self):
+        ks = {k for k, _d in self._CFG_BOOL}
+        for sc in _EXC_SCOPES:
+            ks |= {self._scope_key(sc, c) for c in self._SCOPE_ITEMS[sc]}
+            ks |= {f"{sc}_dc{n}" for n in _DCS}
+        return ks
+
+    def _cfg_dict(self):
+        s = {k: bool(self.get_setting(k, d)) for k, d in self._CFG_BOOL}
+        for sc in _EXC_SCOPES:
+            for c in self._SCOPE_ITEMS[sc]:
+                s[self._scope_key(sc, c)] = self._scope_on(sc, c)
+            for n in _DCS:
+                s[f"{sc}_dc{n}"] = bool(self.get_setting(f"{sc}_dc{n}", False))
+            s["exc_" + sc] = {k: dict(v) for k, v in self._excs[sc].items()}
+            s["allow_" + sc] = {k: dict(v) for k, v in self._allows[sc].items()}
+        return s
+
+    def _cfg_export(self):
         try:
-            v = int(value) if value is not None else int(self.get_setting("ui_lang", 0))
+            s = self._cfg_dict()
+            copy_to_clipboard(json.dumps({"plugin": __id__, "version": __version__, "settings": s},
+                                         ensure_ascii=False, indent=2, sort_keys=True))
+            self._log("INFO", f"settings exported count={len(s)}", mod="SET")
+            self._bulletin(self._t("cfg_exported", n=len(s)))
+        except Exception as e:
+            self._log("WARN", f"settings export failed ({type(e).__name__})", mod="SET")
+            self._bulletin(self._t("cfg_export_fail"))
+
+    @staticmethod
+    def _clip_text():
+        """读剪贴板纯文本：SDK 只有 copy_to_clipboard（写），读走 Android ClipboardManager。"""
+        ctx = jclass("org.telegram.messenger.ApplicationLoader").applicationContext
+        cm = ctx.getSystemService("clipboard")
+        clip = cm.getPrimaryClip() if cm is not None else None
+        if clip is None or int(clip.getItemCount()) < 1:
+            return ""
+        item = clip.getItemAt(0)
+        try:
+            txt = item.coerceToText(ctx)
         except Exception:
-            v = 0
-        self._lname = {}
-        self.set_setting("ui_lang", v, reload_settings=True)
-        self._refresh_menu()
-        self._log("INFO", f"setting ui_lang -> {_LANG_CODES[v] if 0 <= v < len(_LANG_CODES) else v}")
+            txt = item.getText()
+        return str(txt) if txt is not None else ""
+
+    def _cfg_parse(self, text):
+        """校验导入 JSON，返回规范化设置 dict；非法抛 ValueError（只带原因码，不带内容）。"""
+        if not text or len(text) > 8000000:
+            raise ValueError("empty or too large")
+        try:
+            data = json.loads(text)
+        except Exception:
+            raise ValueError("not json")
+        if not isinstance(data, dict) or set(data) - {"plugin", "version", "settings"}:
+            raise ValueError("bad top level")
+        if data.get("plugin", __id__) != __id__ or not isinstance(data.get("settings"), dict):
+            raise ValueError("not this plugin")
+        if "version" in data and not isinstance(data["version"], str):
+            raise ValueError("bad version")
+        raw = data["settings"]
+        if not raw:
+            raise ValueError("no settings")
+        bools = self._cfg_bool_keys()
+        maps = {p + sc for p in ("exc_", "allow_") for sc in _EXC_SCOPES}
+        if set(raw) - bools - maps:
+            raise ValueError("unknown keys")
+        out = {}
+        for k, v in raw.items():
+            if k in bools:
+                if not isinstance(v, bool):
+                    raise ValueError("bad bool")
+                out[k] = v
+            else:
+                if not isinstance(v, dict) or len(v) > _EXC_LIMIT:
+                    raise ValueError("bad exceptions")
+                m, bad = _ld_map(v, _EXC_LIMIT, _ld_exc_val)
+                if bad or len(m) != len(v):
+                    raise ValueError("bad exception entry")
+                for ev in v.values():
+                    if (not isinstance(ev, dict) or set(ev) - {"title", "type", "ts"}
+                            or not isinstance(ev.get("title", ""), str)
+                            or not isinstance(ev.get("type", ""), str)
+                            or isinstance(ev.get("ts", 0), bool)
+                            or not isinstance(ev.get("ts", 0), int) or ev.get("ts", 0) < 0):
+                        raise ValueError("bad exception entry")
+                out[k] = m
+        return out
+
+    def _cfg_import(self):
+        try:
+            s = self._cfg_parse(self._clip_text())
+        except Exception as e:
+            self._log("WARN", f"settings import rejected ({e})", mod="SET")
+            self._bulletin(self._t("cfg_bad"))
+            return
+        try:
+            f = get_last_fragment()
+            b = AlertDialogBuilder(f.getParentActivity() if f is not None else None)
+            b.set_title(self._t("cfg_confirm_title"))
+            b.set_message(self._t("cfg_confirm", n=len(s)))
+            b.set_positive_button(self._t("cfg_apply"), lambda *a: self._cfg_apply(s))
+            b.set_negative_button(self._t("cfg_cancel"),
+                                  lambda *a: self._log("INFO", f"settings import cancelled count={len(s)}", mod="SET"))
+            for x in (lambda: b.set_cancelable(True), lambda: b.set_canceled_on_touch_outside(True)):
+                try:
+                    x()
+                except Exception:
+                    pass
+            b.show()
+        except Exception as e:
+            self._log("WARN", f"settings import failed ({type(e).__name__})", mod="SET")
+            self._bulletin(self._t("cfg_bad"))
+
+    def _cfg_apply(self, s):
+        try:
+            for k, v in s.items():
+                if k.startswith(("exc_", "allow_")):
+                    sc = k.split("_", 1)[1]
+                    tgt = self._excs if k.startswith("exc_") else self._allows
+                    old = list(tgt[sc])
+                    tgt[sc] = {ek: dict(ev) for ek, ev in v.items()}
+                    self.set_setting(k, dict(tgt[sc]))
+                    pre = "x_" if k.startswith("exc_") else "a_"
+                    for ek in old:
+                        if ek not in tgt[sc]:
+                            self.set_setting(f"{pre}{sc}_{ek}", False)
+                    for ek in tgt[sc]:
+                        self.set_setting(f"{pre}{sc}_{ek}", True)
+                else:
+                    self.set_setting(k, v)
+            for sc in _EXC_SCOPES:
+                self._scope_sync(sc)
+            self._log("INFO", f"settings imported count={len(s)}", mod="SET")
+            self._bulletin(self._t("cfg_done", n=len(s)))
+            self._ui_refresh("cfg_import")
+        except Exception as e:
+            self._log("WARN", f"settings import failed ({type(e).__name__})", mod="SET")
+            self._bulletin(self._t("cfg_bad"))
+
+    # ============================================================ settings change callbacks
 
     def _setting_logger(self, key):
         return lambda value=None, *a: self._log("INFO", f"setting {key} -> {value}", mod="SET")
@@ -3837,9 +3435,6 @@ class AutoChatTranslatePlugin(BasePlugin):
         return [
             *self._tip_items(),
             Header(text=t("h_general")),
-            Selector(key="ui_lang", text=t("lang"), default=0, items=_LANGS, icon="msg_language",
-                     on_change=self._on_lang_change),
-            Divider(),
             # ---- 「翻译为…」自动开启：开关 → 生效范围 → 例外 → 记录（与简介互不影响）
             Header(text=t("h_chat")),
             Switch(key="enabled", text=t("auto"), default=True, subtext=t("auto_sub"),
@@ -3869,5 +3464,11 @@ class AutoChatTranslatePlugin(BasePlugin):
                    icon="msg_log", on_change=self._on_log_switch),
             Text(text=t("log_view"), subtext=t("log_count", n=len(self._log_entries())), icon="msg_stats",
                  create_sub_fragment=self._log_items),
+            Divider(),
+            Header(text=t("h_cfg")),
+            Text(text=t("cfg_export"), subtext=t("cfg_export_sub"), icon="msg_copy",
+                 on_click=lambda *a: self._cfg_export()),
+            Text(text=t("cfg_import"), subtext=t("cfg_import_sub"), icon="msg_download",
+                 on_click=lambda *a: self._cfg_import()),
             Divider(text=t("footer")),
         ]

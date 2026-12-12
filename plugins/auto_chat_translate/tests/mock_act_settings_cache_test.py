@@ -25,8 +25,8 @@ def check(c,msg):
 P,ns=load(True)
 JNI[0]=0
 for _ in range(200): P._t("auto")
-check(JNI[0]<=1, f"ui_lang read once for 200 texts (reads={JNI[0]})")
-P.set_setting("ui_lang",2); check(P._lang()=="en","ui_lang change applied")
+check(JNI[0]==0, f"Chinese-only texts need no setting reads (reads={JNI[0]})")
+P.set_setting("ui_lang",2); check(P._t("auto")=="自动开启整聊翻译","legacy ui_lang ignored, interface stays Chinese")
 P.set_setting("ui_lang",0)
 # memo during build
 P.create_settings(); JNI[0]=0

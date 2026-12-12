@@ -1,5 +1,15 @@
 # 视觉隐私保护 Visual Privacy Changelog
 
+## 0.1.8 · 2026-12-12 · 106.0 KB
+```text
+Feature: Settings backup (clipboard JSON export/import)
+ · Export all 67 settings (switches, scope, time ranges, exception lists) as JSON to the clipboard
+ · Import is fully validated and applied only after a confirmation dialog; invalid content changes nothing
+ · Export/import logs record only the key count and result, never the content
+Optimization: Interface is Chinese only
+ · Russian/English/Persian string tables and the language selector removed; Chinese strings unchanged, a leftover ui_lang value is ignored; 142,121 B to 105,986 B
+```
+
 ## 0.1.7 · 2026-12-12 · 142.4 KB
 
 ```text

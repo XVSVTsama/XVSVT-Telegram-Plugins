@@ -22,6 +22,8 @@ if [ -n "$EXT" ]; then
 else
   echo "SKIP mock_vmq_test (needs exteraless SDK dir as 2nd argument)"
 fi
+out=$(python3 mock_vmq_export_import_test.py "$PLUG" 2>&1); echo "$out" | tail -1
+echo "$out" | grep -q "ALL PASS" || fail=1
 for pair in "$EXT exteraless" "${3:-} NagramXF"; do
   set -- $pair; [ $# -eq 2 ] || { echo "SKIP compat ${pair# }"; continue; }
   r=$(python3 compat_vmq_test.py "$1" "$2" "$PLUG" 2>/dev/null | grep "FAIL\|RESULT"); echo "${r:-FAIL compat $2 (no output)}"

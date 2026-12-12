@@ -1,6 +1,6 @@
 # 媒体传输增强 Media Transfer Enhancer
 
-版本 **0.4.6** · id `video_max_quality` · 作者 @XVSVT
+版本 **0.4.7** · id `video_max_quality` · 作者 @XVSVT
 
 视频直接发送用最高画质；下载显示速度和剩余时间；离开聊天不中断文件下载。
 

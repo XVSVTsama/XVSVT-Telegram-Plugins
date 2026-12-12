@@ -1,4 +1,4 @@
-# Visual Privacy 0.1.x mock 测试（第一步 + 第二步 + 第三步 + 0.1.2 + 0.1.3 + 0.1.4 + 0.1.5）：Java 层全部用假对象。
+# Visual Privacy 0.1.x mock 测试（第一步 + 第二步 + 第三步 + 0.1.2 + 0.1.3 + 0.1.4 + 0.1.5 + 0.1.8 中文only）：Java 层全部用假对象。
 # 用法：python3 mock_vpp_test.py [插件路径]
 import sys, os, types, time as _time
 
@@ -446,7 +446,7 @@ bind(mo); chk("edit hold: rebind within 3 s does not re-mark", mo.sp is False)
 NOW[0] += 3.5; run_later()
 chk("edit hold: after 3 s chat refreshed and re-marked", mo.sp is True)
 chk("edit log: header with version/module/#id and branch lines",
-    any("v0.1.7 [HOOK] #e" in l and "EDIT_RESTORE" in l for l in P._logs) and any("└ hold:" in l for l in P._logs)
+    any("v0.1.8 [HOOK] #e" in l and "EDIT_RESTORE" in l for l in P._logs) and any("└ hold:" in l for l in P._logs)
     and any("├ arg9:" in l for l in P._logs))
 p = edit(mo, a9=True, photo=Item())
 chk("edit with replaced media: spoiler restored, args[9] kept (editor's choice)", mo.sp is False and p.args[9] is True)
@@ -470,7 +470,7 @@ chk("hook error: ERROR logged with trace", "ERROR" in logs() and "hook_bind fail
 chk("hook error: all hooks removed, mode=fallback, observers registered",
     nmain() == 0 and P._mode == "fallback" and P._hook_dead and len(OBS) == 2)
 tips = [getattr(i, "text", "") for i in P.create_settings()]
-chk("hook error: settings top shows fallback tip", tips[0] == T["zh"]["tip_fb"])
+chk("hook error: settings top shows fallback tip", tips[0] == T["tip_fb"])
 chk("hook error: use_hooks setting itself unchanged", P._st.get("use_hooks", True) is True)
 toggle("use_hooks", True, find(P.create_settings(), key="use_hooks").on_change)
 chk("use_hooks toggled on again: retries hooks", P._mode == "hooks" and nmain() == 4 and not OBS and not P._hook_dead)
@@ -518,7 +518,7 @@ fresh(); SSD[0] = True
 mo = MO(201, 80); bind(mo)
 chk("ssd: detected (marked, not blurred-preview, hasMediaSpoilers False)", P._ssd and "SSD client shows spoilers directly" in logs())
 items = P.create_settings()
-chk("ssd: tip at top of settings (zh)", items[0].text == T["zh"]["tip_ssd"] and items[0].subtext == T["zh"]["tip_ssd_sub"])
+chk("ssd: tip at top of settings (zh)", items[0].text == T["tip_ssd"] and items[0].subtext == T["tip_ssd_sub"])
 SSD[0] = False; bind(MO(201, 81))
 chk("ssd: cleared when spoilers drawn again", not P._ssd)
 fresh(); SSD[0] = True
@@ -535,10 +535,10 @@ menu = Item(on_click=P._on_show_all)   # 0.1.4：菜单点按打开状态弹窗�
 menu.on_click({"account": 0, "dialog_id": 201})
 chk("show all: this dialog's marks undone + refreshed", not a.sp and not b.sp and frag.updates >= 1)
 chk("show all: other dialog untouched", other.sp)
-chk("show all: bulletin", BUL[-1] == T["zh"]["show_all_on"])
+chk("show all: bulletin", BUL[-1] == T["show_all_on"])
 c = MO(201, 93); bind(c); chk("show all: new binds in this dialog not marked", not c.sp)
 menu.on_click({"account": 0, "dialog_id": 201})
-chk("show all: tapping again restores blur", a.sp and b.sp and BUL[-1] == T["zh"]["show_all_off"])
+chk("show all: tapping again restores blur", a.sp and b.sp and BUL[-1] == T["show_all_off"])
 menu.on_click({"account": 0, "dialog_id": 201})
 STACK[:] = []                     # 离开对话
 bind(a)
@@ -548,20 +548,20 @@ chk("show all again: off", not a.sp)
 NOW[0] += 601; run_later()
 chk("show all: 10-minute timeout restores (timer → reapply → rebind)", a.sp and b.sp and "reason=timeout" in logs())
 P._st["enabled"] = False; menu.on_click({"account": 0, "dialog_id": 201})
-chk("show all while disabled: bulletin only", BUL[-1] == T["zh"]["show_all_disabled"] and not P._show_all)
+chk("show all while disabled: bulletin only", BUL[-1] == T["show_all_disabled"] and not P._show_all)
 
 # ================================================================ 13. 设置页 + 分层生效范围
 fresh()
 items = P.create_settings()
 keys = [getattr(i, "key", None) for i in items if hasattr(i, "on_change")]
-chk("settings: enabled/use_hooks/recover_revealed/ui_lang/dev_log present",
-    all(k in keys for k in ("enabled", "use_hooks", "recover_revealed", "ui_lang", "dev_log")))
+chk("settings: enabled/use_hooks/recover_revealed/dev_log present, no ui_lang selector (0.1.8 中文only)",
+    all(k in keys for k in ("enabled", "use_hooks", "recover_revealed", "dev_log")) and "ui_lang" not in keys)
 chk("settings: defaults", find(items, key="enabled").default is True and find(items, key="use_hooks").default is True
     and find(items, key="recover_revealed").default is False)
 chk("settings: use_hooks subtext explains flash + fallback risk", "闪现" in find(items, key="use_hooks").subtext
     and "发出" in find(items, key="use_hooks").subtext)
-chk("settings: only the exception suggestion on top when all fine", items[0].text == T["zh"]["tip_exc"]
-    and items[2].text == T["zh"]["h_general"])
+chk("settings: only the exception suggestion on top when all fine", items[0].text == T["tip_exc"]
+    and items[2].text == T["h_general"])
 allk = set()
 def walk(its):
     for i in its:
@@ -570,15 +570,15 @@ def walk(its):
         if f: walk(f())
 walk(items)
 chk("settings: no control key collides with storage keys", not (allk & set(ns["_STORAGE_KEYS"])))
-scope_row = find(items, text=T["zh"]["scope"])
+scope_row = find(items, text=T["scope"])
 L = P._scope_lbl
 chk("scope summary default: 收藏夹、私聊（非联系人）、私密聊天（对方）",
     scope_row.subtext == "收藏夹、私聊（非联系人）、私密聊天（对方）")
 pg = scope_row.create_sub_fragment()
-chk("scope page: intro divider first", pg[0].text == T["zh"]["scope_intro"])
+chk("scope page: intro divider first", pg[0].text == T["scope_intro"])
 part = pg[1]
 chk("scope page: partial row 部分开启 8/12 (raw type + sender switch values, 我发出 excluded), tap hint", part.text == "部分开启 8/12"
-    and part.subtext == T["zh"]["sc_tap"] and hasattr(part, "on_click") and not getattr(part, "key", None))
+    and part.subtext == T["sc_tap"] and hasattr(part, "on_click") and not getattr(part, "key", None))
 rows = [i for i in pg if getattr(i, "create_sub_fragment", None)]
 chk("scope page: 6 type rows in order, each a sub-page entry (no switch on the main page)",
     [r.text for r in rows] == [L(x) for x in ("saved", "private", "secret", "groups", "channels", "bots")]
@@ -626,24 +626,23 @@ chk("all on → no partial row; summary shows time when limited", find(P._scope_
 P._st["vs_groups_own"] = True
 chk("我发出 on → summary 全部发送者, count unchanged", "群组（7 天内）" in P._scope_summary() and P._scope_count() == (12, 12))
 for k, _d in P._scope_switch_keys(): P._st[k] = False
-chk("nothing on → scope_none, partial row says 全部关闭 0/12", P._scope_summary() == T["zh"]["scope_none"]
+chk("nothing on → scope_none, partial row says 全部关闭 0/12", P._scope_summary() == T["scope_none"]
     and P._scope_page()[1].text == "全部关闭 0/12")
 fx = P._fix_rows([ns["Text"](text="a", subtext="b")])[0]
 chk("_fix_rows: link_alias r%08x", getattr(fx, "link_alias", "").startswith("r") and len(fx.link_alias) == 9)
 
-# ================================================================ 14. 四语言
-need = set(T["zh"])
-chk("i18n: every zh key exists in ru/en/fa", all(need <= set(T[l]) for l in ("ru", "en", "fa")))
-chk("i18n: sc_part / sc_alloff format in 4 languages", all("1" in T[l]["sc_part"].format(n=1, m=3) and "3" in T[l]["sc_part"].format(n=1, m=3)
-    and "12" in T[l]["sc_alloff"].format(m=12) for l in T))
-outs = []
-for i in range(4):
-    P._ui_lang = None; P._st["ui_lang"] = i
-    P._st.update({"vs_saved": True, "vs_noncontacts": True})
-    outs.append((P._scope_summary(), P.create_settings()[0].text))
-chk("i18n: summary and header differ per language", len({o[0] for o in outs}) == 4 and len({o[1] for o in outs}) == 4)
-P._on_lang_change(2)
-chk("lang change: menu text re-added in English", P.menus["visual_privacy_show_all"].text == "Visual privacy status")
+# ================================================================ 14. 中文only（0.1.8：删多语言表与语言切换）
+chk("zh-only: _T is a flat Chinese table, no language tables / month names / lang switch left",
+    all(isinstance(v, str) for v in T.values()) and "lang" not in T
+    and not any(k in ns for k in ("_LANGS", "_LANG_CODES", "_MONTHS", "_T13", "_T14", "_T15"))
+    and not hasattr(P, "_on_lang_change") and not hasattr(P, "_lang"))
+chk("zh-only: sc_part / sc_alloff format", "1" in T["sc_part"].format(n=1, m=3) and "3" in T["sc_part"].format(n=1, m=3)
+    and "12" in T["sc_alloff"].format(m=12))
+P._st.update({"vs_saved": True, "vs_noncontacts": True, "ui_lang": 2})   # 旧版残留的 ui_lang 不再影响界面
+chk("zh-only: stale ui_lang=2 ignored, summary and header stay Chinese",
+    P._scope_summary().startswith("收藏夹") and P.create_settings()[0].text == T["tip_exc"]
+    and P.menus["visual_privacy_show_all"].text == "视觉隐私状态")
+del P._st["ui_lang"]
 
 # ================================================================ 15. 日志、报告
 fresh()
@@ -714,7 +713,7 @@ send(SP(boom=True))
 chk("send hook error: ERROR logged, all 4 hooks removed, fallback mode",
     "hook_send failed" in logs() and "RuntimeError: boom send" in logs() and nmain() == 0 and P._mode == "fallback"
     and P._hook_dead and P._hook_fail == "send" and len(OBS) == 2)
-chk("send hook error: fallback tip on settings page", find(P.create_settings(), text=T["zh"]["tip_fb"]) is not None)
+chk("send hook error: fallback tip on settings page", find(P.create_settings(), text=T["tip_fb"]) is not None)
 toggle("use_hooks", True, find(P.create_settings(), key="use_hooks").on_change)
 chk("send hook error: re-enabling use_hooks reinstalls all 4", nmain() == 4 and P._mode == "hooks")
 HOOKS.clear(); OBS.clear()
@@ -751,7 +750,7 @@ def walk_all(its, out):
     return out
 allit = walk_all(items, [])
 chk("index: building settings + all sub pages does not scan dialogs on the calling thread", NDLG[0] == 0 and P._dlg_idx is None)
-chk("index: loading note shown, background build queued", any(getattr(i, "text", "") == T["zh"]["idx_loading"] for i in allit)
+chk("index: loading note shown, background build queued", any(getattr(i, "text", "") == T["idx_loading"] for i in allit)
     and any(ft.target for ft in FakeThread.made))
 rev0 = P._st.get("ui_rev", 0)
 FakeThread.made[-1].target()
@@ -769,7 +768,7 @@ chk("index: real background thread works", not P._dlg_building and NDLG[0] == 3)
 def names(pg): return [i.text for i in pg if getattr(i, "key", "") and i.key.startswith(("vx_", "vf_"))]
 pp = P._exc_cat_page("private")
 chk("exc page private: users + secret chat (own Saved Messages excluded)", names(pp) == ["Alice", "Bob K", "Carol", "Alice"]
-    and find(pp, key=f"vx_0:{SECRET}").subtext == T["zh"]["t_secret"])
+    and find(pp, key=f"vx_0:{SECRET}").subtext == T["t_secret"])
 chk("exc page bots/groups/channels", names(P._exc_cat_page("bots")) == ["Helper"] and names(P._exc_cat_page("groups")) == ["Team chat"]
     and names(P._exc_cat_page("channels")) == ["News channel"])
 chk("exc page: Input search first, control keys vx_<acc:did>", pp[0].key == "vq_private" and find(pp, key="vx_0:201") is not None)
@@ -792,7 +791,7 @@ bind(sec); chk("exception on: other dialog (secret chat with same user) still ma
 pp = P._exc_cat_page("private")
 chk("exc page: chosen listed under 已设为例外 and not repeated", find(pp, text="已设为例外（1）") is not None and names(pp).count("Alice") == 2
     and find(pp, key="vx_0:201").default is True)
-chk("exc root page: private row counts 1", find(P._exc_page(), text=T["zh"]["private"]).subtext == "含私密聊天 · 已设 1 个")
+chk("exc root page: private row counts 1", find(P._exc_page(), text=T["private"]).subtext == "含私密聊天 · 已设 1 个")
 toggle("vx_0:201", False, find(pp, key="vx_0:201").on_change)
 chk("exception off: removed and re-marked through refresh", "0:201" not in P._vex and a.sp is True and P._st.get("vex") == {})
 for i in range(150):
@@ -800,7 +799,7 @@ for i in range(150):
 DIALOGS[:] = DIALOGS + [1000 + i for i in range(150)]
 P._build_dialog_index()
 pp = P._exc_cat_page("private")
-chk("exc page: at most 100 switches + 'more' note", len(names(pp)) == 100 and pp[-1].text == T["zh"]["list_more"].format(n=100))
+chk("exc page: at most 100 switches + 'more' note", len(names(pp)) == 100 and pp[-1].text == T["list_more"].format(n=100))
 chk("exc page: search reaches beyond the first 100", names(search("private", "U149")) == ["U149"])
 search("private", "")
 for i in range(150): USERS.pop(1000 + i)
@@ -821,7 +820,7 @@ chk("saved page before index: sources listed with id fallback", names(sp_) == ["
 P._build_dialog_index()
 sp_ = P._exc_cat_page("saved")
 chk("saved page after index: titles, newest first, keys vf_<acc:peer>", names(sp_) == ["Alice", "Carol", "Photo channel"]
-    and find(sp_, key="vf_0:-700") is not None and sp_[1].text == T["zh"]["src_intro"])
+    and find(sp_, key="vf_0:-700") is not None and sp_[1].text == T["src_intro"])
 toggle("vf_0:-700", True, find(sp_, key="vf_0:-700").on_change)
 chk("forward exception on: stored in vfw", P._st.get("vfw", {}).get("0:-700", {}).get("cat") == "saved" and not P._vex)
 chk("forward exception: from channel 700 (from_id) undone", f1.sp is False and P._should(f1) == (False, "exception_forward"))
@@ -834,7 +833,7 @@ chk("forward exception applies only inside Saved Messages (channel itself still 
 fresh0 = len(P._fsrc); MO(UID, 407).fwd(channel=700); bind(MO(UID, 407).fwd(channel=700))
 chk("forward source: exempted source keeps being listed (not duplicated)", len(P._fsrc) == fresh0)
 chk("saved page: chosen source under 已设为例外", find(P._exc_cat_page("saved"), text="已设为例外（1）") is not None)
-chk("exc root: saved row counts", find(P._exc_page(), text=T["zh"]["exc_src"]).subtext == "已设 1 个 · 收藏夹里出现过 3 个来源")
+chk("exc root: saved row counts", find(P._exc_page(), text=T["exc_src"]).subtext == "已设 1 个 · 收藏夹里出现过 3 个来源")
 P.on_plugin_unload()
 P._st["vpp_fsrc"] = ["0:-700", "bad", "0:5"]; P._st["vfw"] = {"0:-700": {"title": "x", "cat": "saved", "ts": 1}, "zz": {}}
 STACK[:] = []
@@ -858,9 +857,9 @@ chk("clear button at bottom of exception page with count", len(btn) == 1 and btn
 btn[0].on_click()
 chk("clear: vex/vfw emptied and stored", not P._vex and not P._vfw and P._st.get("vex") == {} and P._st.get("vfw") == {})
 chk("clear: control keys written back to False", P._st.get("vx_0:201") is False and P._st.get("vx_0:202") is False and P._st.get("vf_0:-700") is False)
-chk("clear: marks back (reapply + refresh), bulletin, log", a.sp and s1.sp and BUL[-1] == T["zh"]["clr_exc_done"] and "[SET] vex+vfw: 3 -> 0 (clear all exceptions)" in logs())
+chk("clear: marks back (reapply + refresh), bulletin, log", a.sp and s1.sp and BUL[-1] == T["clr_exc_done"] and "[SET] vex+vfw: 3 -> 0 (clear all exceptions)" in logs())
 chk("clear: button hidden again, summary 未设置", not any(getattr(i, "red", False) for i in P._exc_page())
-    and find(P.create_settings(), text=T["zh"]["exc"]).subtext == T["zh"]["exc_none"])
+    and find(P.create_settings(), text=T["exc"]).subtext == T["exc_none"])
 
 # ================================================================ 22. 例外建议
 class SetFrag:
@@ -870,22 +869,22 @@ class SetFrag:
 fresh()
 items = P.create_settings()
 tips = [i for i in items if getattr(i, "accent", False) and getattr(i, "icon", "") == "msg_info"]
-chk("suggestion: shown on top when no exception, the only suggestion", items[0].text == T["zh"]["tip_exc"] and len(tips) == 1)
-chk("suggestion: tapping opens the exception page", items[0].create_sub_fragment()[0].text == T["zh"]["exc_intro"])
+chk("suggestion: shown on top when no exception, the only suggestion", items[0].text == T["tip_exc"] and len(tips) == 1)
+chk("suggestion: tapping opens the exception page", items[0].create_sub_fragment()[0].text == T["exc_intro"])
 root, sub1 = SetFrag(), SetFrag(); STACK[:] = [ChatFrag(201, []), root, sub1]
 P._build_dialog_index()
 toggle("vx_0:201", True, find(P._exc_cat_page("private"), key="vx_0:201").on_change)
-chk("suggestion: kept while the settings pages it was opened from are still open", P.create_settings()[0].text == T["zh"]["tip_exc"])
+chk("suggestion: kept while the settings pages it was opened from are still open", P.create_settings()[0].text == T["tip_exc"])
 sub1.isFinished = True; STACK[:] = [STACK[0], root]
-chk("suggestion: still kept while root settings page open", P.create_settings()[0].text == T["zh"]["tip_exc"])
+chk("suggestion: still kept while root settings page open", P.create_settings()[0].text == T["tip_exc"])
 STACK[:] = [STACK[0]]
-chk("suggestion: hidden once settings closed (exception exists)", P.create_settings()[0].text == T["zh"]["h_general"])
+chk("suggestion: hidden once settings closed (exception exists)", P.create_settings()[0].text == T["h_general"])
 STACK[:] = []
 fresh(); P._st.update({"vex": {}, "vfw": {}})
 P._vfw = {"0:-700": {"title": "x", "cat": "saved", "ts": 1}}
-chk("suggestion: hidden on a fresh page when only a forward exception exists", P.create_settings()[0].text == T["zh"]["h_general"])
+chk("suggestion: hidden on a fresh page when only a forward exception exists", P.create_settings()[0].text == T["h_general"])
 P._exc_clear()
-chk("suggestion: back after clearing all exceptions", P.create_settings()[0].text == T["zh"]["tip_exc"])
+chk("suggestion: back after clearing all exceptions", P.create_settings()[0].text == T["tip_exc"])
 
 # ================================================================ 23. 设置页顺序
 fresh(); P._vex = {"0:201": {"title": "A", "cat": "private", "ts": 1}}
@@ -895,11 +894,11 @@ def tag(i):
     if k and not k.startswith("vpp_sub_"): return k
     tx = getattr(i, "text", None)
     rev = {}
-    for k2, v in T["zh"].items(): rev.setdefault(v, k2)   # 同文字多个键（0.1.4 st_exc = exc）：取最早的
-    return rev.get(tx, "Divider" if tx is None or tx == T["zh"]["footer"] else tx)
+    for k2, v in T.items(): rev.setdefault(v, k2)   # 同文字多个键（0.1.4 st_exc = exc）：取最早的
+    return rev.get(tx, "Divider" if tx is None or tx == T["footer"] else tx)
 order = [tag(i) for i in items]
-chk("settings order: 通用 → 打码(总开关, 记录打码, 范围, 例外, 记录, 重新遮住) → 高级(Hook) → 开发者日志", order ==
-    ["h_general", "ui_lang", "Divider", "h_blur", "enabled", "rec_on", "scope", "exc", "rec", "recover_revealed", "badge_on", "Divider",
+chk("settings order: 通用(导出/导入) → 打码(总开关, 记录打码, 范围, 例外, 记录, 重新遮住) → 高级(Hook) → 开发者日志", order ==
+    ["h_general", "exp", "imp", "Divider", "h_blur", "enabled", "rec_on", "scope", "exc", "rec", "recover_revealed", "badge_on", "Divider",
      "h_adv", "use_hooks", "Divider", "h_log", "dev_log", "log_view", "footer"])
 P._ssd = True; P._vex = {}
 order = [tag(i) for i in P.create_settings()]
@@ -907,7 +906,7 @@ chk("settings order: top tips first (warning, then the suggestion)", order[:4] =
 _its = P.create_settings(); _tags = [tag(i) for i in _its]
 chk("records: entry in 打码 block after 例外, before 重新遮住, opens the records page",
     _tags.index("exc") + 1 == _tags.index("rec") == _tags.index("recover_revealed") - 1
-    and _its[_tags.index("rec")].create_sub_fragment()[0].text == T["zh"]["rec_intro"])
+    and _its[_tags.index("rec")].create_sub_fragment()[0].text == T["rec_intro"])
 allk = {getattr(i, "key", None) for i in walk_all(P.create_settings(), [])} - {None}
 P._vex = {"0:201": {"title": "A", "cat": "private", "ts": 1}}; P._vfw = {"0:-700": {"title": "B", "cat": "saved", "ts": 1}}
 P._build_dialog_index()
@@ -915,21 +914,20 @@ allk |= {getattr(i, "key", None) for i in walk_all(P.create_settings(), [])} - {
 chk("keys: no control key equals a storage key (vex/vfw/vpp_fsrc...)", not (allk & set(ns["_STORAGE_KEYS"]))
     and "vx_0:201" in allk and "vf_0:-700" in allk and "vq_private" in allk)
 
-# ================================================================ 24. 新增文字四语言
+# ================================================================ 24. 新增文字（中文only）
 newk = ("h_blur", "h_adv", "exc", "exc_none", "exc_sum", "exc_intro", "h_exc_dlg", "h_exc_saved", "cat_sub", "cat_sub_private",
         "exc_src", "exc_src_sub", "src_intro", "src_none", "src_unknown", "search", "search_sub", "search_cur", "search_clr",
         "h_sel", "h_all", "h_found", "list_more", "list_none", "idx_loading", "t_secret", "clr_exc", "clr_exc_done", "tip_exc")
-chk("i18n: new keys in zh/ru/en/fa, distinct per language", all(all(k in T[l] for l in T) for k in newk)
-    and all(len({T[l][k] for l in T}) == 4 for k in newk if k not in ("search_cur",)))
+chk("zh-only: new keys present in the Chinese table", all(k in T for k in newk))
 kw = dict(n=1, m=2, id=3, q="x")
-chk("i18n: placeholders format in 4 languages", all(T[l][k].format(**kw) for l in T for k in newk))
+chk("zh-only: placeholders format", all(T[k].format(**kw) for k in newk))
 new_logs = [l for l in logs().split("\n") if any(x in l for x in ("[SET]", "SEND_RESTORE", "dialog index", "forward source"))]
 chk("new log lines are English (ASCII only)", all(l.isascii() for l in new_logs))
 
 # ================================================================ 25. 记录（第三步）：按对话汇总打码条数，不记内容
 ALERTS = []
-def setlang(i):   # 测试里时间冻结，设置页的 1 秒读缓存不会过期：换语言时一并清掉
-    P._st["ui_lang"] = i; P._ui_lang = None; P._memo = None
+def setlang(i):   # 0.1.8 中文only：旧版残留 ui_lang 应被忽略；顺带清设置页读缓存
+    P._st["ui_lang"] = i; P._memo = None
 class OpenFrag:
     def __init__(s): s.isFinished = False; s.presented = []
     def getClass(s): return JCls("app.exteraless.plugins.ui.PluginSettingsActivity")
@@ -995,7 +993,7 @@ toggle("rec_on", False, sw.on_change)
 c = MO(201, 701); bind(c)
 chk("rec_on off: media still blurred, nothing counted, existing record kept", c.sp and P._rec["0:201"]["count"] == 1)
 chk("rec_on off: records page shows the off note, records still listed",
-    any(getattr(i, "text", "") == T["zh"]["rec_off_note"] for i in P._records_page())
+    any(getattr(i, "text", "") == T["rec_off_note"] for i in P._records_page())
     and any(getattr(i, "text", "") == "Alice" for i in P._records_page()))
 toggle("rec_on", True, sw.on_change)
 bind(MO(201, 701)); bind(MO(201, 702))
@@ -1040,30 +1038,29 @@ lt = _time.localtime(NOW[0]); lo = _time.localtime(NOW[0] - 400 * 86400)
 chk("rec page: row subtitle 类型 · 条数 · 最近时间 (today → 今天 HH:MM)",
     rows[0].subtext == f"群组 · 1 条 · 今天 {_time.strftime('%H:%M', lt)}")
 chk("rec page: older year shows full date (zh)", rows[1].subtext == f"私聊 · 2 条 · {lo.tm_year}年{lo.tm_mon}月{lo.tm_mday}日")
-setlang(2)
+setlang(2)   # 残留 ui_lang=2：记录页仍是中文、日期仍是中文格式
 pg_en = [i for i in P._records_page() if getattr(i, "on_long_click", None)]
-mon = ns["_MONTHS"]["en"][lo.tm_mon]
-chk("rec page: time formatted by interface language (en)", pg_en[0].subtext == f"Group · 1 blurred · Today {_time.strftime('%H:%M', lt)}"
-    and pg_en[1].subtext == f"Private chat · 2 blurred · {mon} {lo.tm_mday}, {lo.tm_year}")
+chk("rec page: stale ui_lang ignored (Chinese labels and dates)",
+    pg_en[0].subtext == f"群组 · 1 条 · 今天 {_time.strftime('%H:%M', lt)}"
+    and pg_en[1].subtext == f"私聊 · 2 条 · {lo.tm_year}年{lo.tm_mon}月{lo.tm_mday}日")
 P._rec["0:201"]["last_ts"] = int(NOW[0]) - 86400 * 2 if lt.tm_yday > 2 else int(NOW[0])
 mid = _time.localtime(P._rec["0:201"]["last_ts"])
 if lt.tm_yday > 2:
-    setlang(1)
-    sub_ru = [i for i in P._records_page() if getattr(i, "on_long_click", None)][1].subtext
-    chk("rec page: same year shows month + day (ru)",
-        sub_ru == f"Личный чат · 2 шт. · {mid.tm_mday} {ns['_MONTHS']['ru'][mid.tm_mon]} {_time.strftime('%H:%M', mid)}")
+    sub_zh = [i for i in P._records_page() if getattr(i, "on_long_click", None)][1].subtext
+    chk("rec page: same year shows month + day (zh)",
+        sub_zh == f"私聊 · 2 条 · {mid.tm_mon}月{mid.tm_mday}日 {_time.strftime('%H:%M', mid)}")
 setlang(0)
 items = P.create_settings()
 rr = find(items, text="记录")
 chk("rec main row subtitle: n 个对话 · 共 m 条", rr.subtext == "2 个对话 · 共 3 条")
 setlang(2)
-chk("rec main row subtitle (en)", find(P.create_settings(), text="Records").subtext == "2 chats · 3 in total")
+chk("rec main row subtitle stays Chinese with stale ui_lang", find(P.create_settings(), text="记录").subtext == "2 个对话 · 共 3 条")
 setlang(0)
 pg = P._records_page()
 rows = [i for i in pg if getattr(i, "on_long_click", None)]
-chk("rec page: intro first, header with count, tip, delete-all button last", pg[0].text == T["zh"]["rec_intro"]
+chk("rec page: intro first, header with count, tip, delete-all button last", pg[0].text == T["rec_intro"]
     and find(pg, text="对话（2）") is not None and pg[-1].text == "删除全部记录（2）" and pg[-1].red
-    and pg[-2].text == T["zh"]["rec_tip"])
+    and pg[-2].text == T["rec_tip"])
 of = OpenFrag(); STACK[:] = [of]
 P._rec_open(rows[1]._dk if hasattr(rows[1], "_dk") else "0:201")
 chk("rec open: opens the chat via presentFragment (ChatActivity)", len(of.presented) == 1 and "REC opened" in logs())
@@ -1075,7 +1072,7 @@ chk("rec long-press: dialog with open / delete", ALERTS and ALERTS[-1][0] == "Te
 ALERTS[-1][2][1][2]()
 chk("rec delete one: removed from memory and storage, others kept, bulletin, log",
     "0:-500" not in P._rec and "0:201" in P._rec and set(P._st.get("vpp_rec", {})) == {"0:201"}
-    and BUL[-1] == T["zh"]["rec_deleted"] and "[SET] vpp_rec[0:-500]: 1 -> deleted" in logs())
+    and BUL[-1] == T["rec_deleted"] and "[SET] vpp_rec[0:-500]: 1 -> deleted" in logs())
 bind(MO(GROUP, 903))
 chk("rec delete one: already-counted message not re-counted after delete", "0:-500" not in P._rec)
 bind(MO(GROUP, 904))
@@ -1085,9 +1082,9 @@ chk("rec long-press on a vanished record does nothing", ALERTS[-1][0] == "Team c
 pg = P._records_page()
 pg[-1].on_click()
 chk("rec delete all: memory + storage emptied, bulletin, log", not P._rec and P._st.get("vpp_rec") == {}
-    and BUL[-1] == T["zh"]["rec_cleared"] and "[SET] vpp_rec: dialogs=2 total=3 -> 0" in logs())
+    and BUL[-1] == T["rec_cleared"] and "[SET] vpp_rec: dialogs=2 total=3 -> 0" in logs())
 pg = P._records_page()
-chk("rec delete all: page shows empty note, no delete button", find(pg, text=T["zh"]["rec_empty"]) is not None
+chk("rec delete all: page shows empty note, no delete button", find(pg, text=T["rec_empty"]) is not None
     and not any(getattr(i, "red", False) for i in pg)
     and find(P.create_settings(), text="记录").subtext == "0 个对话 · 共 0 条")
 STACK[:] = []
@@ -1102,15 +1099,13 @@ chk("rec rows: no link_alias on Nagram XF (long-press reaches callback), kept on
     not getattr(r1, "link_alias", None) and getattr(r2, "link_alias", None))
 chk("rec: report / snapshot mention records count", "records=1" in P._report())
 
-# ---- 新增文字四语言
+# ---- 新增文字（中文only）
 newk3 = ("rec_on", "rec_on_sub", "rec", "rec_sum", "rec_intro", "rec_head", "rec_empty", "rec_off_note", "rec_row", "rec_more",
          "rec_tip", "rec_clear", "rec_cleared", "rec_deleted", "rec_unknown", "rec_open", "rec_del", "rec_detail",
          "rt_saved", "rt_private", "rt_secret", "rt_group", "rt_channel", "rt_bot", "d_today", "d_md", "d_ymd")
-chk("i18n (records): new keys in zh/ru/en/fa, distinct per language", all(all(k in T[l] for l in T) for k in newk3)
-    and all(len({T[l][k] for l in T}) == 4 for k in newk3 if k != "d_ymd"))   # d_ymd 俄语、波斯语同为「日 月 年」
-kw3 = dict(n=1, m=2, id=3, type="t", time="x", first="f", last="l", hm="12:00", y=2026, d=7, mon="Dec")
-chk("i18n (records): placeholders format in 4 languages", all(T[l][k].format(**kw3) for l in T for k in newk3))
-chk("i18n (records): months for ru/en/fa", all(len(ns["_MONTHS"][l]) == 13 for l in ("ru", "en", "fa")))
+chk("zh-only (records): new keys present in the Chinese table", all(k in T for k in newk3))
+kw3 = dict(n=1, m=2, id=3, type="t", time="x", first="f", last="l", hm="12:00", y=2026, d=7)
+chk("zh-only (records): placeholders format", all(T[k].format(**kw3) for k in newk3))
 rl = [l for l in logs().split("\n") if "REC" in l]
 chk("records log lines are English (ASCII only)", rl and all(l.isascii() for l in rl))
 P.on_plugin_unload()
@@ -1149,9 +1144,11 @@ chk("SET log: with dev_log off other settings are not logged (user's choice)", l
 toggle("enabled", True, find(P.create_settings(), key="enabled").on_change)
 toggle("dev_log", True, find(P.create_settings(), key="dev_log").on_change)
 chk("SET log: dev_log False -> True", "[SET] dev_log: False -> True" in logs())
-# 界面语言
-P._on_lang_change(2); P._on_lang_change(0)
-chk("SET log: ui_lang zh -> en -> zh", "[SET] ui_lang: zh -> en" in logs() and "[SET] ui_lang: en -> zh" in logs())
+# 界面语言（0.1.8 已删）：残留 ui_lang 不产生日志、不影响界面
+P._st["ui_lang"] = 2
+chk("zh-only: no ui_lang SET log, menu stays Chinese", "ui_lang" not in logs()
+    and P.menus["visual_privacy_show_all"].text == "视觉隐私状态")
+del P._st["ui_lang"]
 # 例外：加 / 去对话、加 / 去转发来源、搜索（只记长度）、清除全部
 LONG = 1234567890
 USERS[LONG] = Item(bot=False, contact=False, first_name="Zed", last_name="Secretname", username="zedname")
@@ -1317,7 +1314,7 @@ chk("detail: master switch off → 已撤销", mrows[1].subtext.endswith("已撤
 P._st["enabled"] = True; P._cfg_reset()
 setlang(2)
 dp_en = rows[0].create_sub_fragment(); mr_en = [i for i in dp_en if getattr(i, "on_long_click", None)]
-chk("detail: English labels", dp_en[0].text == "Open chat" and mr_en[2].text == "Photo · Alice" and " · blurred " in mr_en[1].subtext)
+chk("detail: Chinese labels with stale ui_lang", dp_en[0].text == "打开对话" and mr_en[2].text == "照片 · Alice" and " · 遮住于 " in mr_en[1].subtext)
 setlang(0)
 # 名字缓存与每页上限
 NGET[0] = 0; P._name_c = {}; P._rec_detail_page("0:201"); n1 = NGET[0]; P._rec_detail_page("0:201")
@@ -1360,7 +1357,7 @@ c0 = P._rec["0:201"]["count"]
 mrows[0].on_long_click(None)
 chk("detail long-press: that entry removed, count −1, stored immediately, bulletin",
     [m["mid"] for m in P._rec["0:201"]["msgs"]] == [61, 63] and P._rec["0:201"]["count"] == c0 - 1
-    and [m["mid"] for m in P._st["vpp_rec"]["0:201"]["msgs"]] == [61, 63] and BUL[-1] == T["zh"]["rd_msg_deleted"])
+    and [m["mid"] for m in P._st["vpp_rec"]["0:201"]["msgs"]] == [61, 63] and BUL[-1] == T["rd_msg_deleted"])
 mrows[0].on_long_click(None)
 chk("detail long-press: deleting a vanished entry changes nothing", P._rec["0:201"]["count"] == c0 - 1)
 one = [i for i in P._rec_detail_page(f"0:{SECRET}") if getattr(i, "on_long_click", None)][0]
@@ -1372,7 +1369,7 @@ chk("detail long-press: deleted entry is not re-added on rebind", 62 not in [m["
 dp = P._rec_detail_page("0:-500")
 dp[-1].on_click()
 chk("detail 删除这个对话的记录: dialog removed from memory + storage, bulletin", "0:-500" not in P._rec and "0:-500" not in P._st["vpp_rec"]
-    and BUL[-1] == T["zh"]["rec_deleted"])
+    and BUL[-1] == T["rec_deleted"])
 chk("detail: page of a deleted dialog shows 这个对话已没有记录", [i.text for i in P._rec_detail_page("0:-500")] == ["这个对话已没有记录"])
 # 记录页主行：长按保留，副标题 / 说明更新
 pg = P._records_page()
@@ -1380,8 +1377,8 @@ rw = [i for i in pg if getattr(i, "on_long_click", None)]
 rw[0].on_long_click(None)
 chk("records main row: long-press dialog still offered", ALERTS and [b[1] for b in ALERTS[-1][2]] == ["打开对话", "删除这条记录"])
 chk("records texts: intro / switch subtitle say type, sender and time, no content (zh)",
-    "记录被遮住消息的类型、发送者和时间，不记内容" in T["zh"]["rec_intro"] and "记录被遮住消息的类型、发送者和时间，不记内容" in T["zh"]["rec_on_sub"]
-    and "只记对话名" not in T["zh"]["rec_intro"] + T["zh"]["rec_on_sub"])
+    "记录被遮住消息的类型、发送者和时间，不记内容" in T["rec_intro"] and "记录被遮住消息的类型、发送者和时间，不记内容" in T["rec_on_sub"]
+    and "只记对话名" not in T["rec_intro"] + T["rec_on_sub"])
 # link_alias / key 规则
 P._exteraless = False
 nag = P._fix_rows(P._records_page())
@@ -1401,14 +1398,13 @@ ed = [i for i in P._fix_rows(P._rec_detail_page("0:201")) if getattr(i, "on_long
 chk("exteraless: detail rows have distinct link_alias even with identical text", len({i.link_alias for i in ed}) == len(ed) >= 2
     and len({(i.text, i.subtext) for i in ed}) < len(ed))
 MC.getUser = _gu; MC.getChat = _gc
-# 新增文字四语言
+# 新增文字（中文only）
 newk4 = ("k_photo", "k_video", "k_gif", "rd_head", "rd_sub", "st_on", "st_off", "rd_early", "rd_none", "rd_tip", "rd_del",
          "rd_gone", "rd_msg_deleted", "rec_on_sub", "rec_intro", "rec_tip")
-chk("i18n (0.1.2): new / updated keys in zh/ru/en/fa, distinct per language (GIF excepted)",
-    all(all(k in T[l] for l in T) for k in newk4) and all(len({T[l][k] for l in T}) == 4 for k in newk4 if k != "k_gif"))
-chk("i18n (0.1.2): placeholders format in 4 languages", all(T[l][k].format(n=1, date="a", ts="b") for l in T for k in newk4))
+chk("zh-only (0.1.2): new / updated keys present in the Chinese table", all(k in T for k in newk4))
+chk("zh-only (0.1.2): placeholders format", all(T[k].format(n=1, date="a", ts="b") for k in newk4))
 chk("logs (0.1.2): no dialog / sender names in the whole log", not any(n in logs() for n in ("Alice", "Bob", "Team chat", "Photo channel", "News channel")))
-chk("version 0.1.7", ns["__version__"] == "0.1.7" and "v0.1.7 [" in logs())
+chk("version 0.1.8", ns["__version__"] == "0.1.8" and "v0.1.8 [" in logs())
 P.on_plugin_unload()
 
 # ================================================================ 29. 0.1.3：按类型细分（类型 / 发送者 / 时间范围）
@@ -1465,7 +1461,7 @@ chk("hours=24: now - 86400, no Calendar call", P._tbounds("groups") == (int(NOW[
 # ---- 精确范围（客户端时区，起止可空，结束含那一分钟）
 mode("groups", 5)
 chk("exact: two inputs (开始时间 / 结束时间), empty default, 12-digit hint", [find(P._type_page("groups"), key=k).default for k in
-    ("vt_groups_from", "vt_groups_to")] == ["", ""] and find(P._type_page("groups"), key="vt_groups_from").subtext == T["zh"]["tm_dt_sub"])
+    ("vt_groups_from", "vt_groups_to")] == ["", ""] and find(P._type_page("groups"), key="vt_groups_from").subtext == T["tm_dt_sub"])
 P._tb = {}; CAL_N[0] = 0
 chk("exact: both empty → 不限, no Calendar call, old message blurred", P._tbounds("groups") is None and CAL_N[0] == 0
     and blurred(GROUP, date=1))
@@ -1484,7 +1480,7 @@ inp("groups", "from", ""); P._tb = {}
 chk("exact: from empty, to set → only an upper limit", P._tbounds("groups") == (None, t1 + 59) and blurred(GROUP, date=1))
 CAL_TZ[0] = "Asia/Shanghai"
 chk("exact: summary shows … for the open end", P._type_summary("groups") == "开 · 对方 · … ~ 2026-01-01 12:00")
-# ---- 非法输入：拒绝、旧值保留、四语提示
+# ---- 非法输入：拒绝、旧值保留、中文提示
 ALERTS.clear()
 mode("groups", 3); inp("groups", "d", "7")
 bad = ["0", "31", "-1", "3.5", "abc", "", "\uff16", "1e1", "+3", "7 7"]
@@ -1515,10 +1511,10 @@ inp("groups", "to", "")
 chk("exact: to cleared (empty accepted)", P._tm_val("groups", "to") == "" and P._tbounds("groups") is None)
 inp("groups", "from", "202802290000")
 chk("exact: leap day 2028-02-29 accepted", P._tm_val("groups", "from") == "202802290000")
-for i, l in enumerate(("ru", "en", "fa")):
-    P._ui_lang = None; P._st["ui_lang"] = i + 1; ALERTS.clear(); inp("groups", "from", "x")
-    chk(f"rejection alert in {l}", ALERTS and ALERTS[0][0] == T[l]["err_title"] and ALERTS[0][1] == T[l]["err_dt"].format(lo=0, hi=0, old="202802290000"))
-P._ui_lang = None; P._st["ui_lang"] = 0
+for i in (1, 2, 3):   # 残留 ui_lang 任意值，拒绝提示都是中文
+    P._st["ui_lang"] = i; ALERTS.clear(); inp("groups", "from", "x")
+    chk(f"rejection alert Chinese with stale ui_lang={i}", ALERTS and ALERTS[0][0] == T["err_title"] and ALERTS[0][1] == T["err_dt"].format(lo=0, hi=0, old="202802290000"))
+P._st["ui_lang"] = 0
 L = logs()
 chk("SET log: time mode / value / rejected (bad text logged as length only)", "[SET] vt_groups_mode: days -> hours" in L
     and "[SET] vt_groups_d: 7 -> 5" in L and "[SET] vt_groups_d: 7 -> rejected (input=31 reason=int)" in L
@@ -1625,7 +1621,7 @@ mode("groups", 3); inp("groups", "d", "3"); mode("secret", 5); inp("secret", "fr
 r = P._report()
 chk("report settings snapshot includes per-type switches, senders and time ranges",
     "scope=saved:on/any private:on[noncontacts]/any secret:on[peer]/exact(202601010000-) groups:on[peer]/d3 "
-    "channels:off[peer]/any bots:off[peer]/any" in r and "v0.1.7" in r)
+    "channels:off[peer]/any bots:off[peer]/any" in r and "v0.1.8" in r)
 chk("load log line has the new snapshot", "scope=saved:on/any" in logs())
 # ---- 界面：主设置页摘要、_fix_rows（两端）
 chk("main scope row summary shows time limits", P._scope_summary() == "收藏夹、私聊（非联系人）、私密聊天（对方 · … ~ …）、群组（对方 · 3 天内）"
@@ -1647,17 +1643,19 @@ P._exteraless = True
 allk = {getattr(i, "key", None) for i in walk_all(P.create_settings(), [])} - {None}
 chk("keys: new vs_*/vt_* control keys do not collide with storage keys", not (allk & set(ns["_STORAGE_KEYS"]))
     and {"vs_private", "vs_groups_peer", "vs_bots_own", "vt_saved_mode"} <= allk)
-# ---- 四语
-new13 = [k for k in ns["_T13"]["zh"]]
-chk("i18n (0.1.3): every new key in zh/ru/en/fa", all(all(k in T[l] for l in T) for k in new13))
-chk("i18n (0.1.3): distinct per language (symbols excepted)", all(len({T[l][k] for l in T}) == 4 for k in new13
-    if k not in ("sm_sep", "tz_ex", "ok")))
-chk("i18n (0.1.3): placeholders format", all(T[l][k].format(n=1, m=2, lo=1, hi=5, old="x", a="a", b="b") for l in T for k in new13))
+# ---- 中文only
+new13 = ("sc_alloff", "sc_tap", "tp_on", "tp_on_sub", "h_sender", "snd_peer", "snd_own", "h_time", "tm_mode",
+         "tm_0", "tm_1", "tm_2", "tm_3", "tm_4", "tm_5", "tm_n_y", "tm_n_m", "tm_n_d", "tm_n_h", "tm_n_sub",
+         "tm_from", "tm_to", "tm_dt_sub", "tm_intro", "sm_off", "sm_on", "sm_sep", "ss_all", "ss_none", "ss_peer",
+         "ss_own", "ss_noncontacts", "ss_contacts", "tz_any", "tz_y", "tz_m", "tz_d", "tz_h", "tz_ex",
+         "err_title", "err_int", "err_dt", "err_order", "ok")
+chk("zh-only (0.1.3): every new key in the Chinese table", all(k in T for k in new13))
+chk("zh-only (0.1.3): placeholders format", all(T[k].format(n=1, m=2, lo=1, hi=5, old="x", a="a", b="b") for k in new13))
 outs = []
 for i in range(4):
-    P._ui_lang = None; P._st["ui_lang"] = i; outs.append((P._type_summary("groups"), find(P._type_page("groups"), key="vs_groups").text))
-chk("i18n (0.1.3): type summary and sub page differ per language", len({o[0] for o in outs}) == 4 and len({o[1] for o in outs}) == 4)
-P._ui_lang = None; P._st["ui_lang"] = 0
+    P._st["ui_lang"] = i; outs.append((P._type_summary("groups"), find(P._type_page("groups"), key="vs_groups").text))
+chk("zh-only (0.1.3): type summary and sub page Chinese whatever stale ui_lang says", len(set(outs)) == 1 and outs[0][1] == "对这类对话打码")
+P._st["ui_lang"] = 0
 chk("logs (0.1.3): new SET / MIGRATE lines are ASCII", all(l.isascii() for l in logs().split("\n") if "[SET]" in l))
 P.on_plugin_unload()
 NOW[0] = T0; CAL_TZ[0] = "Asia/Shanghai"
@@ -1682,8 +1680,7 @@ P._scope_page()[1].on_click()
 chk("0.1.4 全部开启 (all): 我发出 switches all still off, main page has no partial row",
     all(not P._st.get(k) for k in OWN) and P._scope_count() == (12, 12) and not P._scope_part_row()
     and "部分开启" not in "".join(str(getattr(i, "text", "")) for i in P._scope_page()))
-chk("0.1.4 tap hint mentions 我发出 in 4 languages", all(T[l]["sc_tap"] != ns["_T13"][l]["sc_tap"] for l in T)
-    and "我发出" in T["zh"]["sc_tap"] and "Sent by me" in T["en"]["sc_tap"])
+chk("0.1.4 tap hint mentions 我发出", "我发出" in T["sc_tap"])
 
 # ---- 2. 对话索引：只在例外页开着时重建；缩水保护；让出 GIL
 class SFrag:
@@ -1703,10 +1700,10 @@ for i in range(5):           # 0.1.3 的循环：设置页开着，每 31 秒生
     NOW[0] += 31; walk_all(P.create_settings(), [])
 chk("0.1.4 index (exteraless): main settings page open, tree regenerated 5× over 155 s → no rebuild",
     NDLG[0] == 0 and not FakeThread.made and "dialog index built" not in logs().split("session start")[-1].split("dialog index built", 1)[-1])
-STACK[:] = [SFrag("Visual Privacy"), SFrag(T["zh"]["scope"]), SFrag(T["zh"]["groups"])]
+STACK[:] = [SFrag("Visual Privacy"), SFrag(T["scope"]), SFrag(T["groups"])]
 walk_all(P.create_settings(), [])
 chk("0.1.4 index: scope type page titled 群组 (same text as the exception category) does not count", not FakeThread.made)
-STACK[:] = [SFrag("Visual Privacy"), SFrag(T["zh"]["exc"])]
+STACK[:] = [SFrag("Visual Privacy"), SFrag(T["exc"])]
 walk_all(P.create_settings(), [])
 chk("0.1.4 index: exception page open + stale → one background rebuild queued", len(FakeThread.made) == 1)
 walk_all(P.create_settings(), [])
@@ -1715,7 +1712,7 @@ FakeThread.made[-1].target(); FakeThread.made.clear()
 chk("0.1.4 index: rebuilt in background (one scan)", NDLG[0] == 1)
 walk_all(P.create_settings(), [])
 chk("0.1.4 index: fresh (<30 s) → no rebuild even on the exception page", not FakeThread.made)
-NOW[0] += 31; STACK[:] = [SFrag("Visual Privacy", True), SFrag(T["zh"]["tip_exc"], True), SFrag(T["zh"]["private"], True)]
+NOW[0] += 31; STACK[:] = [SFrag("Visual Privacy", True), SFrag(T["tip_exc"], True), SFrag(T["private"], True)]
 walk_all(P.create_settings(), [])
 chk("0.1.4 index: exception page opened from the suggestion row, title read via ActionBar → rebuild", len(FakeThread.made) == 1)
 FakeThread.made.clear(); P._dlg_building = False
@@ -1751,7 +1748,7 @@ DIALOGS[:] = [201, 202, 203, 204, SECRET, GROUP, CHAN, UID] + BIG
 P._build_dialog_index()
 chk("0.1.4 shrink: growth always accepted", P._idx_n == 107)
 chk("0.1.4 shrink: kept index still answers the exception page (no loading note)",
-    not any(getattr(i, "text", "") == T["zh"]["idx_loading"] for i in P._exc_cat_page("private")))
+    not any(getattr(i, "text", "") == T["idx_loading"] for i in P._exc_cat_page("private")))
 # 让出 GIL
 _ys = [0]; _orig_sleep = ns["_sleep"]; ns["_sleep"] = lambda s: _ys.__setitem__(0, _ys[0] + 1)
 P._build_dialog_index()
@@ -1798,7 +1795,7 @@ chk("0.1.4 status: cheap (no dialog list scan, no Calendar), English DEBUG log l
 # 临时全部显示（第二个按钮）
 btns[0][2]()
 chk("0.1.4 status: 暂时全部显示 button → show all on, [SET], marks undone", "[SET] show_all[0:201]: off -> on" in logs()
-    and not a1.sp and not a2.sp and BUL[-1] == T["zh"]["show_all_on"])
+    and not a1.sp and not a2.sp and BUL[-1] == T["show_all_on"])
 NOW[0] += 125
 menu.on_click({"account": 0, "dialog_id": 201}); title, text, btns = ALERTS[-1]
 chk("0.1.4 status: show all running → 剩余 8 分钟, verdict 不会遮住（正在临时全部显示）, button 结束全部显示",
@@ -1848,7 +1845,7 @@ btns[0][2]()
 chk("0.1.4 status: 移除例外 → vex empty + saved, control key off, [SET], blur back after rebind",
     "0:201" not in P._vex and P._st.get("vex") == {} and P._st.get("vx_0:201") is False
     and "[SET] vx_0:201: True -> False (dialog exception removed total=0 via=status_menu chat=noncontact)" in logs()
-    and "REAPPLY why=exception_off" in logs() and (bind(a1), a1.sp)[1] and BUL[-1] == T["zh"]["done_unexc"])
+    and "REAPPLY why=exception_off" in logs() and (bind(a1), a1.sp)[1] and BUL[-1] == T["done_unexc"])
 # 总开关关 → 开启插件（没有临时全部显示按钮）
 P._st["enabled"] = False; P._reapply("t")
 menu.on_click({"account": 0, "dialog_id": 201}); title, text, btns = ALERTS[-1]
@@ -1857,7 +1854,7 @@ chk("0.1.4 status: plugin off → 总开关: 关, 不会遮住（总开关已关
 btns[0][2]()
 chk("0.1.4 status: 开启插件 → enabled on, [SET], reapply, blur back", P._st.get("enabled") is True
     and "[SET] enabled: False -> True (via=status_menu chat=noncontact)" in logs() and "REAPPLY why=enabled_on" in logs()
-    and (bind(a1), a1.sp)[1] and BUL[-1] == T["zh"]["done_enable"])
+    and (bind(a1), a1.sp)[1] and BUL[-1] == T["done_enable"])
 # 时间范围
 setnow(2026, 12, 7, 10, 0)
 mode("groups", 3); inp("groups", "d", "3")
@@ -1885,20 +1882,24 @@ menu.on_click({"account": 0, "dialog_id": -999}); title, text, btns = ALERTS[-1]
 chk("0.1.4 status: unknown dialog → 未知, 不会遮住（认不出这个对话）, only 关闭", text.startswith("对话类型: 未知")
     and text.endswith("插件: 不会遮住（认不出这个对话）") and [l for _k, l, _f in btns] == ["关闭"])
 menu.on_click({"account": 0}); chk("0.1.4 status: no dialog_id → WARN, no dialog", "status menu clicked without dialog_id" in logs())
-# 四语言
-new14 = list(ns["_T14"]["zh"])
-chk("0.1.4 i18n: every new key in zh/ru/en/fa", all(all(k in ns["_T14"][l] for k in new14) for l in ("ru", "en", "fa")))
-chk("0.1.4 i18n: distinct per language", all(len({T[l][k] for l in T}) == 4 for k in new14))
-chk("0.1.4 i18n: placeholders format", all(T[l][k].format(n=1, m=2, a="a", b="b", s="s", r="r", x="x") for l in T for k in new14))
+# 中文only
+new14 = ("sc_tap", "menu_status", "vs_title", "st_type", "dt_saved", "dt_contact", "dt_noncontact", "dt_secret",
+         "dt_bot", "dt_group", "dt_channel", "dt_unknown", "st_master", "v_on", "v_off", "st_thistype", "st_snd",
+         "v_none", "st_time", "tr_any", "tr_y", "tr_m", "tr_d", "tr_h", "tr_ex", "tr_from", "tr_to", "st_exc",
+         "ex_none", "ex_dialog", "ex_fwd", "st_cur", "cur_n", "st_tmp", "tmp_off", "tmp_on", "st_res", "res_yes",
+         "res_part", "res_no", "r_disabled", "r_unknown", "r_type", "r_snd", "r_exc", "r_show", "r_tend", "r_tstart",
+         "b_enable", "b_type", "b_snd_peer", "b_snd_noncontacts", "b_snd_contacts", "b_unexc", "b_show", "b_unshow",
+         "b_close", "done_enable", "done_on", "done_unexc")
+chk("zh-only (0.1.4): status keys in the Chinese table", all(k in T for k in new14) and "menu_status" in T)
+chk("zh-only (0.1.4): placeholders format", all(T[k].format(n=1, m=2, a="a", b="b", s="s", r="r", x="x") for k in new14))
 outs = []
 for i in range(4):
-    P._ui_lang = None; P._st["ui_lang"] = i
+    P._st["ui_lang"] = i
     menu.on_click({"account": 0, "dialog_id": 202}); outs.append(ALERTS[-1])
-chk("0.1.4 i18n: status title / body / buttons differ per language", len({o[0] for o in outs}) == 4 and len({o[1] for o in outs}) == 4
-    and len({o[2][-1][1] for o in outs}) == 4)
-P._on_lang_change(1)
-chk("0.1.4 i18n: menu text follows the interface language", P.menus["visual_privacy_show_all"].text == T["ru"]["menu_status"])
-P._ui_lang = None; P._st["ui_lang"] = 0
+chk("zh-only (0.1.4): status title / body / buttons Chinese whatever stale ui_lang says",
+    len({o[0] for o in outs}) == 1 and outs[0][0] == "视觉隐私状态" and outs[0][2][-1][1] == "关闭")
+chk("zh-only (0.1.4): menu text Chinese", P.menus["visual_privacy_show_all"].text == T["menu_status"])
+P._st["ui_lang"] = 0
 chk("0.1.4 logs: all new log lines English (ASCII), [SET] for each status action",
     all(l.isascii() for l in P._logs if any(x in l for x in ("STATUS", "[SET]", "dialog index", "REC new")))
     and logs().count("via=status_menu") >= 5)
@@ -2054,18 +2055,17 @@ P._marks["bad-key"] = 1; P._marks.pop("bad-key"); P._marks.pop("nokey", None)
 chk("0.1.5 index: malformed key ignored, pop of missing key fine", not P._marks.bd and not P._marks)
 P._marks["0:1:2"] = 1; P._marks["0:3:2"] = 1; del P._marks["0:1:2"]
 chk("0.1.5 index: same mid in two chats kept apart", P._marks.bd == {2: ((0, 3),)})
-# 报告 / 四语 / 日志英文 / 卸载
+# 报告 / 中文only / 日志英文 / 卸载
 fresh()
 r = P._report()
 chk("0.1.5 report: hooks line has +badge=1 badge=on icon and index; snapshot has badge_on", "hooks=4+badge=1" in r
-    and "badge=on" in r and "badge_icon=msg_mini_lock2" in r and "badge_index=0" in r and "badge_on=True" in r and "v0.1.7" in r)
-chk("0.1.5 i18n: badge strings in zh/ru/en/fa, distinct", all(all(k in T[l] for l in T) for k in ("badge_on", "badge_on_sub"))
-    and all(len({T[l][k] for l in T}) == 4 for k in ("badge_on", "badge_on_sub")))
+    and "badge=on" in r and "badge_icon=msg_mini_lock2" in r and "badge_index=0" in r and "badge_on=True" in r and "v0.1.8" in r)
+chk("zh-only (0.1.5): badge strings in the Chinese table", all(k in T for k in ("badge_on", "badge_on_sub")))
 outs = []
 for i in range(4):
-    P._ui_lang = None; P._st["ui_lang"] = i; outs.append(find(P.create_settings(), key="badge_on").text)
-chk("0.1.5 i18n: switch label follows interface language", len(set(outs)) == 4)
-P._ui_lang = None; P._st["ui_lang"] = 0
+    P._st["ui_lang"] = i; P._memo = None; outs.append(find(P.create_settings(), key="badge_on").text)
+chk("zh-only (0.1.5): switch label Chinese whatever stale ui_lang says", set(outs) == {"显示小锁标记"})
+P._st["ui_lang"] = 0; P._memo = None
 chk("0.1.5 logs: BADGE lines English", all(l.isascii() for l in P._logs if "BADGE" in l or "badge_on" in l))
 P.on_plugin_unload()
 chk("0.1.5 unload: badge hook removed too", not HOOKS and P._bd_hook is None and not P._bd_on)

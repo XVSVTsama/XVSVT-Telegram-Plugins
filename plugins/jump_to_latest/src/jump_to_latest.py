@@ -23,6 +23,7 @@ Jump To Latest：打开聊天直接到最新消息；未读 @ 与回复显示在
     点按打开列表：点一条跳过去；「下一条」跳最早的一条；「全部已读」等于长按 @ 按钮选「全部已读」。
   不联网：列表来自本机缓存；从没加载到本机的 @ 无法列出，只计入数量。
 
+0.5.8：界面只保留中文（__name__/__description__ 双语不变）；设置可经剪贴板 JSON 导出/导入。
 兼容：exteraless、Nagram XF（plugin 版）；AyuGram / exteraGram 能到底，置顶栏按钮取决于客户端布局（找不到就跳过）。
 """
 
@@ -30,11 +31,12 @@ __id__ = "jump_to_latest"
 __name__ = "自动到底 Jump To Latest"
 __description__ = "打开聊天直接到最新消息；未读 @ 与回复显示在置顶栏，没有置顶时生成本地置顶栏。零 Hook，不联网。"
 __author__ = "@XVSVT"
-__version__ = "0.5.7"
+__version__ = "0.5.8"
 __min_version__ = "11.12.0"
 __permissions__ = ["messages.read"]
 
 import hashlib
+import json
 import hmac
 import os
 import re
@@ -77,10 +79,8 @@ _OLD_SCOPE = (("jump_pm", ("contact", "noncont", "secret")), ("jump_bot", ("bot"
               ("jump_group", ("basic", "super", "forum")), ("jump_channel", ("channel",)), ("jump_comments", ("comments",)))
 
 _T = {
-    "zh": {
         "exc": "例外", "exc_sum": "{n} 个聊天不自动到底", "exc_none": "无", "exc_intro": "这里的聊天打开或回到 Telegram 时都不自动到底，停在客户端原本的位置。未读 @ 与回复栏照常显示。", "search": "搜索名称、@用户名或 id", "q_clear": "清除搜索（{n} 个结果）", "q_now": "当前搜索：{q}。离开本页或重新打开时自动清除", "h_exc_sel": "已设例外（{n}）", "h_found": "搜索结果（{n}）", "h_all": "最近的对话（{n}）", "exc_clear": "清除全部例外（{n}）", "exc_more": "只显示前 100 个，请用搜索缩小范围", "rec": "插件记录", "rec_sum": "{n} 条", "rec_intro": "插件替你自动到底的记录，最新的在前。点按打开聊天。", "rec_clear": "删除全部记录（{n}）", "rec_empty": "暂无记录", "rec_open": "打开时到底", "rec_open_from": "打开时到底 · 来自{x}", "rec_resume": "回到 Telegram 时到底 · {n} 条新消息", "rec_head": "全部记录（{n}）", "menu": "到底状态", "st_title": "到底状态", "st_cat": "类型：{x}", "st_scope_in": "生效范围：包含", "st_scope_out": "生效范围：不包含", "st_exc_yes": "例外：是，本聊天不自动到底", "st_exc_no": "例外：否", "st_last": "这次打开：{x}", "st_unknown": "这次打开：没有记录（插件加载前打开的聊天）", "st_jumped": "插件已自动到底", "st_jumped_from": "插件已自动到底（来自{x}）", "st_resume": "回到 Telegram 时插件已自动到底", "st_exc_add": "设为例外", "st_exc_del": "取消例外", "st_done_add": "已设为例外", "st_done_del": "已取消例外", "w_switch": "没有到底：主开关已关闭", "w_mode": "没有到底：特殊聊天模式（如定时消息）", "w_thread": "没有到底：群组里的回复串", "w_from": "没有到底：从「{x}」进入，该来源设为停在原处", "w_nounread": "没有到底：没有未读，本来就在底部", "w_scope": "没有到底：生效范围不包含「{x}」", "w_exc": "没有到底：本聊天是例外", "w_preview": "没有到底：原生预览中，插件不工作", "log_head": "共 {n} 条，错误 {e}，警告 {w}", "log_recent": "最近 100 条（点按复制该条）",
-        "h_general": "通用", "ui_lang": "界面语言",
-        "h_jump": "到最新消息", "jump": "打开聊天直接到底",
+                "h_jump": "到最新消息", "jump": "打开聊天直接到底",
         "jump_sub": "有未读时打开聊天直接到底",
         "long_top": "长消息从开头显示", "long_top_sub": "插件替你到底后，最新一条消息（相册算一整组）的开头若被顶部栏挡住，就把它的开头滚到顶部栏下方。放得下时不动。只对插件自己的到底生效",
         "native_bottom": "接管客户端原生的回到底部", "native_bottom_sub": "关（默认）：插件只在有未读时替你到底；没有未读、客户端自己停在你上次看到的位置（右下角有原生的向下按钮）时不动。开：这种情况也到底（0.5.1 及以前的行为）。消息回应、动画、加载更多等聊天中的变化无论开关如何都不会触发到底", "cool_sec": "同一聊天再次到底的冷却（秒）", "cool_sec_sub": "1–600 的整数，当前：{n} 秒。聊天一直开着时，插件到底后这段时间内不再自动到底（打开聊天与回到 Telegram 都算）；重新打开聊天不受限", "c_comments": "频道评论区", "o_restore": "上次看到的位置", "w_native": "没有到底：没有未读，客户端停在上次看到的位置（「接管客户端原生的回到底部」已关）", "w_cool": "回到 Telegram 时没有到底：冷却中，{n} 秒内已到底过", "w_late": "没有到底：插件加载前就打开的聊天，聊天中的加载不算打开", "rec_comments": "打开评论区时到底", "st_parent": "评论区的例外跟随所属频道：{x}",
@@ -108,106 +108,11 @@ _T = {
         "win_unlisted": "另有 {k} 条不在本机缓存，无法列出。",
         "win_empty": "这 {n} 条都不在本机缓存，无法列出。",
         "media": "[媒体]",
-    },
-    "en": {
-        "exc": "Exceptions", "exc_sum": "{n} chats never jump", "exc_none": "None", "exc_intro": "These chats never jump to the bottom, neither when opened nor when you return to Telegram; they stay where the client opens them. The mentions bar still works.", "search": "Search name, @username or id", "q_clear": "Clear search ({n} results)", "q_now": "Searching: {q}. Cleared automatically when you leave or reopen this page", "h_exc_sel": "Exceptions ({n})", "h_found": "Results ({n})", "h_all": "Recent chats ({n})", "exc_clear": "Clear all exceptions ({n})", "exc_more": "Only the first 100 are shown; use search to narrow down", "rec": "Plugin records", "rec_sum": "{n}", "rec_intro": "Each time the plugin jumped to the bottom for you, newest first. Tap to open the chat.", "rec_clear": "Delete all records ({n})", "rec_empty": "No records yet", "rec_open": "Jumped on open", "rec_open_from": "Jumped on open · from {x}", "rec_resume": "Jumped on return · {n} new", "rec_head": "All records ({n})", "menu": "Jump status", "st_title": "Jump status", "st_cat": "Type: {x}", "st_scope_in": "Scope: included", "st_scope_out": "Scope: not included", "st_exc_yes": "Exception: yes, this chat never jumps", "st_exc_no": "Exception: no", "st_last": "This time: {x}", "st_unknown": "This time: no record (chat opened before the plugin loaded)", "st_jumped": "the plugin jumped to the bottom", "st_jumped_from": "the plugin jumped to the bottom (from {x})", "st_resume": "the plugin jumped to the bottom when you returned", "st_exc_add": "Make exception", "st_exc_del": "Remove exception", "st_done_add": "Added to exceptions", "st_done_del": "Removed from exceptions", "w_switch": "no jump: main switch is off", "w_mode": "no jump: special chat mode (e.g. scheduled)", "w_thread": "no jump: reply thread in a group", "w_from": "no jump: opened from “{x}”, which is set to stay", "w_nounread": "no jump: nothing unread, already at the bottom", "w_scope": "no jump: scope excludes “{x}”", "w_exc": "no jump: this chat is an exception", "w_preview": "no jump: native preview, plugin stays off", "log_head": "{n} entries, {e} errors, {w} warnings", "log_recent": "Latest 100 (tap to copy one)",
-        "h_general": "General", "ui_lang": "Interface language",
-        "h_jump": "Jump to latest", "jump": "Open chats at the bottom",
-        "jump_sub": "When a chat has unread messages, open it at the bottom",
-        "long_top": "Show long messages from the start", "long_top_sub": "After the plugin jumps to the bottom, if the top of the newest message (an album counts as one) is hidden under the top bars, scroll so it starts just below them. Nothing happens if it fits. Only for the plugin's own jumps",
-        "native_bottom": "Take over native scroll-to-bottom cases", "native_bottom_sub": "Off (default): the plugin jumps only when there are unread messages; with nothing unread, when the client itself reopens the chat where you last were (native down button shown), it leaves it alone. On: jump in that case too (behaviour up to 0.5.1). Reactions, animations, loading more and other in-chat changes never trigger a jump, whatever this is set to", "cool_sec": "Cooldown before another jump in the same chat (s)", "cool_sec_sub": "Whole number 1–600, current: {n} s. While a chat stays open, the plugin does not jump again within this time after a jump (opening and returning to Telegram both count); reopening the chat is not limited", "c_comments": "Channel comments", "o_restore": "Where you last were", "w_native": "no jump: nothing unread, the client reopened where you last were (native scroll-to-bottom takeover is off)", "w_cool": "no jump on return: cooldown, already jumped within {n} s", "w_late": "no jump: chat was open before the plugin loaded; in-chat loads are not an open", "rec_comments": "Jumped on opening comments", "st_parent": "Comments follow the channel's exception: {x}",
-        "frm": "When opened from these", "from_all": "Always to the bottom", "from_stay": "{x}: stay", "from_note": "On (default): still go to the bottom; the target message is not highlighted. Off: stay where the client puts you (the target message or the first unread).", "o_notify": "Notifications & other apps", "s_notify": "Notifications, widgets, shortcuts, t.me links from a browser. Detected as a chat opened within 2.5 s after returning to the app", "o_link": "Links in chats", "s_link": "Message or post links tapped in another chat", "o_search": "Search results", "s_search": "Global, topic and channel post search, hashtags", "o_reply": "Quoted replies", "s_reply": "A reply in another chat that quotes this message", "o_fwd": "Forward source", "s_fwd": "The source header of a forwarded message", "o_media": "Media & profile", "s_media": "Shared media, files, links, music, and “Show in chat” in photos", "o_date": "Jump to date", "s_date": "Picking a date in the calendar", "o_preview": "Expanded native preview", "s_preview": "Mode 2: the plugin stays off inside the native avatar preview; this decides what happens when you expand it into the full chat", "o_other": "Other", "s_other": "Call log, statistics, admin log, stories and more",
-        "scope": "Applies to", "scope_all": "All", "scope_none": "None",
-        "c_pm": "Private chats", "c_bot": "Bots", "c_group": "Groups", "c_channel": "Channels", "c_contact": "Contacts", "c_noncont": "Non-contacts", "c_secret": "Secret chats", "c_basic": "Basic groups", "c_super": "Supergroups", "c_forum": "Topic groups (forums)", "sc_intro": "Choose where the plugin jumps to the bottom. Turning a main item on shows and enables all of its sub-items; turning it off disables and hides them. When every sub-item is off, the main item turns off too.", "sc_part": "Partly on {n}/{m}, tap to enable all", "sep": ", ", "sc_grp": "{g} ({x})",
-        "h_bar": "Unread mentions & replies", "bar": "Show in the pinned bar",
-        "bar_sub": "Only those the plugin's own jump scrolled past and not on screen after it; a local pinned bar is shown when the chat has no pinned message",
-        "peek": "Long-press preview of native position", "peek_sub": "See where the client itself opens a chat without the plugin, for troubleshooting", "peek_mode": "Mode (pick one)", "pm_items": ["1: Plugin preview when long-pressing outside the avatar", "2: Plugin stays off in the native avatar preview"], "pm_sub0": "Long-press anywhere except the avatar: while held, shows where the client itself opens the chat (no plugin jump, nothing marked read); release to close. The avatar keeps the native preview. Cost: long-press no longer starts selection; selection mode works as usual.", "pm_sub1": "In the native preview opened by long-pressing the avatar, the plugin does nothing (no jump, no bar). Whether to jump after expanding it into the full chat is set under “When opened from these”. Long-press elsewhere selects as usual.", "h_dev": "Developer log", "dev_log": "Record developer log", "dev_view": "View log",
-        "dev_count": "{n} lines", "dev_copy": "Copy all", "dev_clear": "Clear log",
-        "dev_empty": "No log yet", "copied": "Copied",
-        "bar_title": "Unread mentions & replies #{n}", "bar_tap": "Tap to view",
-        "chip": "@ {n}",
-        "win_title": "Unread mentions & replies · {n}",
-        "k_mention": "@", "k_reply": "Reply",
-        "btn_next": "Next", "btn_read": "Mark all read",
-        "read_done": "All marked as read",
-        "jump_note": "At the bottom the client marks the whole chat as read, which also clears unread mentions and replies. The plugin saves them first and keeps them in the pinned bar until you tap or scroll to them.",
-        "resume": "Jump when you return to Telegram",
-        "resume_sub": "If you left Telegram while in a chat, jump to the bottom when you come back. Skipped if fewer new messages than below arrived while you were away",
-        "resume_min": "Minimum new messages while away",
-        "resume_min_sub": "Whole number 1–50, current: {n}", "bad_num": "Discarded: enter a whole number {lo}–{hi}. Kept {n}",
-        "undo": "Show a “Back” button after jumping", "undo_sub": "Tap to undo that jump. Several jumps stack their buttons, each with its own countdown", "undo_sec": "Button shows for (seconds)", "undo_sec_sub": "1–600 s, current: {n} s", "u_unread": "Back to first unread", "u_target": "Back to the target", "u_resume": "Back to where you left", "u_pos": "Back",
-        "bar_note": "The list comes from this device's cache. Mentions never loaded on this device are counted but cannot be listed.", "bar_how": "Works like the pinned bar: tap to go to the shown message, then the next one appears (newest first); the list button on the right shows all. The “@ N” on the pinned bar: tap for the newest, long-press for all.",
-        "win_unlisted": "{k} more are not cached on this device and cannot be listed.",
-        "win_empty": "These {n} are not cached on this device and cannot be listed.",
-        "media": "[Media]",
-    },
-    "ru": {
-        "exc": "Исключения", "exc_sum": "чатов без прыжка: {n}", "exc_none": "Нет", "exc_intro": "Эти чаты не прокручиваются вниз ни при открытии, ни при возврате в Telegram и остаются там, где их открывает клиент. Панель упоминаний работает как обычно.", "search": "Поиск по имени, @username или id", "q_clear": "Очистить поиск (найдено: {n})", "q_now": "Поиск: {q}. Очищается сам, когда вы уходите со страницы или открываете её снова", "h_exc_sel": "Исключения ({n})", "h_found": "Найдено ({n})", "h_all": "Недавние чаты ({n})", "exc_clear": "Очистить все исключения ({n})", "exc_more": "Показаны первые 100, уточните поиск", "rec": "Записи плагина", "rec_sum": "{n}", "rec_intro": "Каждый раз, когда плагин прокрутил вниз за вас, новые сверху. Нажмите, чтобы открыть чат.", "rec_clear": "Удалить все записи ({n})", "rec_empty": "Записей нет", "rec_open": "Вниз при открытии", "rec_open_from": "Вниз при открытии · {x}", "rec_resume": "Вниз при возврате · новых: {n}", "rec_head": "Все записи ({n})", "menu": "Статус прокрутки", "st_title": "Статус прокрутки", "st_cat": "Тип: {x}", "st_scope_in": "Область: входит", "st_scope_out": "Область: не входит", "st_exc_yes": "Исключение: да, этот чат не прокручивается", "st_exc_no": "Исключение: нет", "st_last": "В этот раз: {x}", "st_unknown": "В этот раз: нет записи (чат открыт до загрузки плагина)", "st_jumped": "плагин прокрутил вниз", "st_jumped_from": "плагин прокрутил вниз ({x})", "st_resume": "плагин прокрутил вниз при возврате", "st_exc_add": "В исключения", "st_exc_del": "Убрать из исключений", "st_done_add": "Добавлено в исключения", "st_done_del": "Убрано из исключений", "w_switch": "без прокрутки: главный переключатель выключен", "w_mode": "без прокрутки: особый режим чата (например, отложенные)", "w_thread": "без прокрутки: ветка ответов в группе", "w_from": "без прокрутки: переход из «{x}», где выбрано оставаться", "w_nounread": "без прокрутки: непрочитанных нет, уже внизу", "w_scope": "без прокрутки: область не включает «{x}»", "w_exc": "без прокрутки: чат в исключениях", "w_preview": "без прокрутки: родной предпросмотр, плагин не работает", "log_head": "Записей: {n}, ошибок: {e}, предупреждений: {w}", "log_recent": "Последние 100 (нажмите, чтобы скопировать)",
-        "h_general": "Общие", "ui_lang": "Язык интерфейса",
-        "h_jump": "К последним сообщениям", "jump": "Открывать чат внизу",
-        "jump_sub": "Если есть непрочитанные, открывать чат внизу",
-        "long_top": "Длинные сообщения — с начала", "long_top_sub": "После прокрутки плагином вниз: если начало последнего сообщения (альбом — целиком) скрыто под верхними панелями, прокрутить так, чтобы оно начиналось сразу под ними. Если помещается — ничего. Только для прокруток самого плагина",
-        "native_bottom": "Перехватывать родную прокрутку вниз", "native_bottom_sub": "Выкл. (по умолчанию): плагин прокручивает вниз только при непрочитанных; если непрочитанных нет и клиент сам открывает чат там, где вы остановились (видна родная кнопка «вниз»), плагин ничего не делает. Вкл.: прокручивать и в этом случае (как до 0.5.1). Реакции, анимации, подгрузка и другие изменения в чате никогда не вызывают прокрутку, независимо от этого", "cool_sec": "Пауза перед повторной прокруткой в том же чате (с)", "cool_sec_sub": "Целое 1–600, сейчас: {n} с. Пока чат открыт, после прокрутки плагин не прокручивает снова в течение этого времени (считаются и открытие, и возврат в Telegram); повторное открытие чата не ограничено", "c_comments": "Комментарии каналов", "o_restore": "Место, где вы остановились", "w_native": "без прокрутки: непрочитанных нет, клиент открыл там, где вы остановились (перехват родной прокрутки выключен)", "w_cool": "без прокрутки при возврате: пауза, прокрутка уже была в пределах {n} с", "w_late": "без прокрутки: чат был открыт до загрузки плагина; подгрузка в чате — не открытие", "rec_comments": "Вниз при открытии комментариев", "st_parent": "Комментарии следуют исключению канала: {x}",
-        "frm": "При переходе отсюда", "from_all": "Всегда вниз", "from_stay": "{x}: на месте", "from_note": "Вкл. (по умолчанию): всё равно вниз, нужное сообщение не подсвечивается. Выкл.: остаться там, куда откроет клиент (нужное сообщение или первое непрочитанное).", "o_notify": "Уведомления и другие приложения", "s_notify": "Уведомления, виджеты, ярлыки, ссылки t.me из браузера. Определяется как чат, открытый в течение 2,5 с после возврата в приложение", "o_link": "Ссылки в чатах", "s_link": "Ссылки на сообщения или посты в другом чате", "o_search": "Результаты поиска", "s_search": "Глобальный поиск, поиск по темам и постам канала, хэштеги", "o_reply": "Цитаты в ответах", "s_reply": "Ответ в другом чате, цитирующий это сообщение", "o_fwd": "Источник пересылки", "s_fwd": "Заголовок источника пересланного сообщения", "o_media": "Медиа и профиль", "s_media": "Общие медиа, файлы, ссылки, музыка и «Показать в чате» у фото", "o_date": "Переход к дате", "s_date": "Выбор даты в календаре", "o_preview": "Развёрнутый родной предпросмотр", "s_preview": "Режим 2: в родном предпросмотре аватара плагин не работает; здесь решается, что будет при разворачивании в полный чат", "o_other": "Другое", "s_other": "Звонки, статистика, журнал действий, истории и т. д.",
-        "scope": "Где работает", "scope_all": "Везде", "scope_none": "Нигде",
-        "c_pm": "Личные чаты", "c_bot": "Боты", "c_group": "Группы", "c_channel": "Каналы", "c_contact": "Контакты", "c_noncont": "Не контакты", "c_secret": "Секретные чаты", "c_basic": "Обычные группы", "c_super": "Супергруппы", "c_forum": "Группы с темами (форумы)", "sc_intro": "Выберите, где плагин прокручивает вниз. Включение пункта показывает и включает все его подпункты, выключение — выключает и скрывает их. Когда все подпункты выключены, пункт тоже выключается.", "sc_part": "Частично {n}/{m}, нажмите, чтобы включить все", "sep": ", ", "sc_grp": "{g} ({x})",
-        "h_bar": "Непрочитанные упоминания и ответы", "bar": "Показывать в панели закрепа",
-        "bar_sub": "Только те, что плагин пролистал при переходе вниз и которых нет на экране после него; если закрепа нет, показывается локальная панель",
-        "peek": "Предпросмотр: где откроет клиент", "peek_sub": "Показывает, где клиент сам открывает чат без плагина, для диагностики", "peek_mode": "Режим (один из двух)", "pm_items": ["1: Предпросмотр плагина при долгом нажатии вне аватара", "2: Плагин не работает в родном предпросмотре аватара"], "pm_sub0": "Долгое нажатие вне аватара: пока держите, видно, где клиент сам открывает чат (без прыжка плагина, ничего не прочитывается); отпустите, чтобы закрыть. Аватар — родной предпросмотр. Цена: долгое нажатие не начинает выбор; в режиме выбора всё как обычно.", "pm_sub1": "В родном предпросмотре по долгому нажатию на аватар плагин ничего не делает (без прыжка и панели). Прыгать ли после разворачивания в полный чат — в «При переходе отсюда». Долгое нажатие в другом месте выбирает как обычно.", "h_dev": "Журнал разработчика", "dev_log": "Вести журнал", "dev_view": "Открыть журнал",
-        "dev_count": "строк: {n}", "dev_copy": "Копировать всё", "dev_clear": "Очистить журнал",
-        "dev_empty": "Журнал пуст", "copied": "Скопировано",
-        "bar_title": "Упоминания и ответы #{n}", "bar_tap": "Нажмите, чтобы открыть",
-        "chip": "@ {n}",
-        "win_title": "Упоминания и ответы · {n}",
-        "k_mention": "@", "k_reply": "Ответ",
-        "btn_next": "Далее", "btn_read": "Прочитать все",
-        "read_done": "Все отмечены прочитанными",
-        "jump_note": "Внизу клиент отмечает весь чат прочитанным, и непрочитанные упоминания и ответы тоже сбрасываются. Плагин сохраняет их заранее и держит в панели закрепа, пока вы их не откроете или не прокрутите до них.",
-        "resume": "Вниз при возврате в Telegram",
-        "resume_sub": "Если вы свернули Telegram, находясь в чате, при возврате он прокрутится вниз. Не прокручивается, если за это время пришло меньше новых сообщений, чем указано ниже",
-        "resume_min": "Минимум новых сообщений за время отсутствия",
-        "resume_min_sub": "Целое 1–50, сейчас: {n}", "bad_num": "Отклонено: нужно целое число {lo}–{hi}. Оставлено {n}",
-        "undo": "Кнопка «Назад» после перехода вниз", "undo_sub": "Нажмите, чтобы отменить этот переход. При нескольких переходах кнопки складываются, у каждой свой отсчёт", "undo_sec": "Сколько секунд показывать", "undo_sec_sub": "1–600 с, сейчас: {n} с", "u_unread": "К первому непрочитанному", "u_target": "К нужному сообщению", "u_resume": "Туда, где вы были", "u_pos": "Назад",
-        "bar_note": "Список берётся из кэша устройства. Упоминания, ни разу не загруженные на устройство, учитываются в числе, но не показываются.", "bar_how": "Как панель закрепа: нажатие ведёт к показанному сообщению, затем появляется следующее (от новых к старым); кнопка списка справа показывает все. «@ N» на панели закрепа: нажатие — к самому новому, долгое нажатие — все.",
-        "win_unlisted": "Ещё {k} нет в кэше устройства, их нельзя показать.",
-        "win_empty": "Этих {n} нет в кэше устройства, их нельзя показать.",
-        "media": "[Медиа]",
-    },
-    "fa": {
-        "exc": "استثناها", "exc_sum": "{n} گفتگو بدون رفتن به پایین", "exc_none": "هیچ", "exc_intro": "این گفتگوها نه هنگام باز شدن و نه هنگام بازگشت به Telegram به پایین نمی\u200cروند و همان جای کلاینت می\u200cمانند. نوار اشاره\u200cها مثل همیشه کار می\u200cکند.", "search": "جستجوی نام، @نام کاربری یا شناسه", "q_clear": "پاک کردن جستجو ({n} نتیجه)", "q_now": "جستجو: {q}. با ترک این صفحه یا باز کردن دوبارهٔ آن خودکار پاک می\u200cشود", "h_exc_sel": "استثناها ({n})", "h_found": "نتیجه\u200cها ({n})", "h_all": "گفتگوهای اخیر ({n})", "exc_clear": "پاک کردن همهٔ استثناها ({n})", "exc_more": "فقط ۱۰۰ مورد اول نمایش داده می\u200cشود؛ جستجو را دقیق\u200cتر کنید", "rec": "سوابق افزونه", "rec_sum": "{n}", "rec_intro": "هر بار که افزونه برای شما به پایین رفت، تازه\u200cترین بالا. برای باز کردن گفتگو لمس کنید.", "rec_clear": "حذف همهٔ سوابق ({n})", "rec_empty": "سابقه\u200cای نیست", "rec_open": "رفتن به پایین هنگام باز شدن", "rec_open_from": "رفتن به پایین هنگام باز شدن · از {x}", "rec_resume": "رفتن به پایین هنگام بازگشت · {n} پیام تازه", "rec_head": "همهٔ سوابق ({n})", "menu": "وضعیت رفتن به پایین", "st_title": "وضعیت رفتن به پایین", "st_cat": "نوع: {x}", "st_scope_in": "محدوده: شامل", "st_scope_out": "محدوده: شامل نیست", "st_exc_yes": "استثنا: بله، این گفتگو به پایین نمی\u200cرود", "st_exc_no": "استثنا: خیر", "st_last": "این بار: {x}", "st_unknown": "این بار: سابقه\u200cای نیست (گفتگو پیش از بارگذاری افزونه باز شده)", "st_jumped": "افزونه به پایین رفت", "st_jumped_from": "افزونه به پایین رفت (از {x})", "st_resume": "افزونه هنگام بازگشت به پایین رفت", "st_exc_add": "افزودن به استثناها", "st_exc_del": "حذف از استثناها", "st_done_add": "به استثناها افزوده شد", "st_done_del": "از استثناها حذف شد", "w_switch": "بدون رفتن به پایین: کلید اصلی خاموش است", "w_mode": "بدون رفتن به پایین: حالت ویژهٔ گفتگو (مثلاً زمان\u200cبندی\u200cشده)", "w_thread": "بدون رفتن به پایین: رشتهٔ پاسخ در گروه", "w_from": "بدون رفتن به پایین: ورود از «{x}» که روی ماندن تنظیم شده", "w_nounread": "بدون رفتن به پایین: خوانده\u200cنشده\u200cای نیست، از قبل پایین است", "w_scope": "بدون رفتن به پایین: محدوده «{x}» را شامل نمی\u200cشود", "w_exc": "بدون رفتن به پایین: این گفتگو استثناست", "w_preview": "بدون رفتن به پایین: پیش\u200cنمایش اصلی، افزونه کاری نمی\u200cکند", "log_head": "{n} مورد، {e} خطا، {w} هشدار", "log_recent": "۱۰۰ مورد آخر (برای کپی لمس کنید)",
-        "h_general": "عمومی", "ui_lang": "زبان رابط",
-        "h_jump": "رفتن به آخرین پیام", "jump": "باز کردن گفتگو در پایین",
-        "jump_sub": "وقتی پیام خوانده‌نشده هست، گفتگو در پایین باز شود",
-        "long_top": "نمایش پیام‌های بلند از ابتدا", "long_top_sub": "پس از اینکه افزونه به پایین رفت، اگر ابتدای آخرین پیام (آلبوم یک پیام حساب می‌شود) زیر نوارهای بالا پنهان باشد، طوری جابه‌جا می‌کند که درست زیر آن‌ها شروع شود. اگر جا شود کاری نمی‌کند. فقط برای رفتن‌های خود افزونه",
-        "native_bottom": "در دست گرفتن رفتن به پایینِ خود کلاینت", "native_bottom_sub": "خاموش (پیش‌فرض): افزونه فقط وقتی پیام خوانده‌نشده هست به پایین می‌رود؛ اگر پیام خوانده‌نشده‌ای نباشد و کلاینت خودش گفتگو را همان جایی که آخرین بار بودید باز کند (دکمهٔ پایینِ کلاینت دیده می‌شود)، کاری نمی‌کند. روشن: در این حالت هم به پایین می‌رود (رفتار تا ۰٫۵٫۱). واکنش‌ها، انیمیشن‌ها، بارگذاری بیشتر و دیگر تغییرات داخل گفتگو هرگز باعث رفتن به پایین نمی‌شوند", "cool_sec": "فاصلهٔ انتظار پیش از رفتن دوباره در همان گفتگو (ثانیه)", "cool_sec_sub": "عدد صحیح ۱ تا ۶۰۰، اکنون: {n} ثانیه. تا وقتی گفتگو باز است، افزونه پس از رفتن به پایین در این مدت دوباره نمی‌رود (باز کردن و بازگشت به Telegram هر دو حساب می‌شوند)؛ باز کردن دوبارهٔ گفتگو محدود نیست", "c_comments": "نظرهای کانال", "o_restore": "جایی که آخرین بار بودید", "w_native": "بدون رفتن به پایین: پیام خوانده‌نشده‌ای نیست و کلاینت همان جای قبلی را باز کرد (در دست گرفتن رفتن به پایینِ کلاینت خاموش است)", "w_cool": "بدون رفتن به پایین هنگام بازگشت: در فاصلهٔ انتظار، در {n} ثانیهٔ اخیر رفته بود", "w_late": "بدون رفتن به پایین: گفتگو پیش از بارگذاری افزونه باز بود؛ بارگذاری داخل گفتگو باز کردن حساب نمی‌شود", "rec_comments": "رفتن به پایین هنگام باز کردن نظرها", "st_parent": "نظرها از استثنای کانال پیروی می‌کنند: {x}",
-        "frm": "هنگام ورود از این‌ها", "from_all": "همیشه به پایین", "from_stay": "{x}: همان‌جا", "from_note": "روشن (پیش‌فرض): باز هم به پایین می‌رود و پیام مقصد برجسته نمی‌شود. خاموش: همان جایی که کلاینت باز می‌کند (پیام مقصد یا اولین خوانده‌نشده).", "o_notify": "اعلان‌ها و برنامه‌های دیگر", "s_notify": "اعلان، ویجت، میان‌بر، پیوند t.me از مرورگر. تشخیص: گفتگویی که تا ۲٫۵ ثانیه پس از بازگشت به برنامه باز شود", "o_link": "پیوند در گفتگوها", "s_link": "پیوند پیام یا پست در گفتگوی دیگر", "o_search": "نتایج جستجو", "s_search": "جستجوی سراسری، موضوع‌ها، پست‌های کانال، هشتگ", "o_reply": "پاسخ نقل‌قول‌شده", "s_reply": "پاسخی در گفتگوی دیگر که این پیام را نقل کرده", "o_fwd": "منبع هدایت", "s_fwd": "سرعنوان منبع پیام هدایت‌شده", "o_media": "رسانه و نمایه", "s_media": "رسانه‌های مشترک، فایل، پیوند، موسیقی و «نمایش در گفتگو» در عکس", "o_date": "رفتن به تاریخ", "s_date": "انتخاب تاریخ در تقویم", "o_preview": "پیش‌نمایش اصلیِ باز‌شده", "s_preview": "حالت ۲: افزونه در پیش‌نمایش اصلی تصویر کاری نمی‌کند؛ این گزینه تعیین می‌کند هنگام باز کردن کامل گفتگو چه شود", "o_other": "سایر", "s_other": "تماس‌ها، آمار، گزارش مدیران، استوری و غیره",
-        "scope": "محدوده", "scope_all": "همه", "scope_none": "هیچ",
-        "c_pm": "گفتگوی خصوصی", "c_bot": "ربات‌ها", "c_group": "گروه‌ها", "c_channel": "کانال‌ها", "c_contact": "مخاطبان", "c_noncont": "غیرمخاطبان", "c_secret": "گفتگوهای محرمانه", "c_basic": "گروه‌های عادی", "c_super": "ابرگروه‌ها", "c_forum": "گروه‌های موضوعی (انجمن)", "sc_intro": "انتخاب کنید افزونه در کدام گفتگوها به پایین برود. روشن کردن مورد اصلی همهٔ زیرموردها را نشان می\u200cدهد و روشن می\u200cکند و خاموش کردن آن‌ها را خاموش و پنهان می\u200cکند. وقتی همهٔ زیرموردها خاموش شوند، مورد اصلی هم خاموش می\u200cشود.", "sc_part": "بخشی روشن {n}/{m}، برای روشن کردن همه لمس کنید", "sep": "، ", "sc_grp": "{g} ({x})",
-        "h_bar": "اشاره‌ها و پاسخ‌های خوانده‌نشده", "bar": "نمایش در نوار سنجاق",
-        "bar_sub": "فقط مواردی که پرش خودِ افزونه به پایین از آن‌ها گذشت و پس از آن روی صفحه نیستند؛ اگر پیام سنجاق‌شده نباشد، نوار محلی نمایش داده می‌شود",
-        "peek": "پیش‌نمایش جای باز شدن اصلی", "peek_sub": "برای عیب‌یابی: جایی که خود کلاینت بدون افزونه گفتگو را باز می‌کند", "peek_mode": "حالت (یکی از دو)", "pm_items": ["۱: پیش‌نمایش افزونه با لمس طولانی بیرون از تصویر", "۲: افزونه در پیش‌نمایش اصلی تصویر کاری نمی‌کند"], "pm_sub0": "لمس طولانی بیرون از تصویر: تا نگه دارید، جایی که خود کلاینت گفتگو را باز می‌کند نشان داده می‌شود (بدون پرش افزونه و بدون خوانده‌شدن)؛ رها کنید تا بسته شود. تصویر همان پیش‌نمایش اصلی است. هزینه: لمس طولانی انتخاب چندتایی را شروع نمی‌کند؛ در حالت انتخاب مثل همیشه.", "pm_sub1": "در پیش‌نمایش اصلی با لمس طولانی روی تصویر، افزونه هیچ کاری نمی‌کند (بدون پرش و نوار). اینکه پس از باز کردن کامل گفتگو به پایین برود، در «هنگام ورود از این‌ها» تنظیم می‌شود. لمس طولانی جای دیگر مثل همیشه انتخاب می‌کند.", "h_dev": "گزارش توسعه‌دهنده", "dev_log": "ثبت گزارش", "dev_view": "دیدن گزارش",
-        "dev_count": "{n} خط", "dev_copy": "کپی همه", "dev_clear": "پاک کردن گزارش",
-        "dev_empty": "گزارشی نیست", "copied": "کپی شد",
-        "bar_title": "اشاره و پاسخ #{n}", "bar_tap": "برای دیدن لمس کنید",
-        "chip": "@ {n}",
-        "win_title": "اشاره و پاسخ · {n}",
-        "k_mention": "@", "k_reply": "پاسخ",
-        "btn_next": "بعدی", "btn_read": "همه خوانده شد",
-        "read_done": "همه خوانده‌شده شدند",
-        "jump_note": "در پایین، کلاینت کل گفتگو را خوانده‌شده می‌کند و اشاره‌ها و پاسخ‌های خوانده‌نشده هم پاک می‌شوند. افزونه پیش از آن آن‌ها را نگه می‌دارد و در نوار سنجاق نشان می‌دهد تا آن‌ها را باز کنید یا به آن‌ها برسید.",
-        "resume": "رفتن به پایین هنگام بازگشت به Telegram",
-        "resume_sub": "اگر در یک گفتگو Telegram را به پس‌زمینه بردید، هنگام بازگشت به پایین می‌رود. اگر در این مدت کمتر از تعداد زیر پیام تازه آمده باشد، نمی‌رود",
-        "resume_min": "کمترین پیام تازه در مدت غیبت",
-        "resume_min_sub": "عدد صحیح ۱ تا ۵۰، اکنون: {n}", "bad_num": "رد شد: فقط عدد صحیح {lo} تا {hi}. همان {n} ماند",
-        "undo": "نمایش دکمهٔ «بازگشت» پس از رفتن به پایین", "undo_sub": "برای لغو همین رفتن به پایین لمس کنید. چند بار رفتن، دکمه‌ها را روی هم می‌چیند و هر کدام شمارش خودش را دارد", "undo_sec": "چند ثانیه نمایش داده شود", "undo_sec_sub": "۱ تا ۶۰۰ ثانیه، اکنون: {n}", "u_unread": "بازگشت به اولین خوانده‌نشده", "u_target": "بازگشت به پیام مقصد", "u_resume": "بازگشت به جای قبلی", "u_pos": "بازگشت",
-        "bar_note": "فهرست از حافظهٔ این دستگاه است. اشاره‌هایی که هرگز روی دستگاه بارگذاری نشده‌اند شمرده می‌شوند ولی نمایش داده نمی‌شوند.", "bar_how": "مانند نوار سنجاق: با لمس به پیام نمایش‌داده می‌روید و سپس بعدی نمایش داده می‌شود (از جدیدترین)؛ دکمهٔ فهرست در سمت راست همه را نشان می‌دهد. «@ N» روی نوار سنجاق: لمس برای جدیدترین، لمس طولانی برای همه.",
-        "win_unlisted": "{k} مورد دیگر در حافظهٔ دستگاه نیست و نمایش داده نمی‌شود.",
-        "win_empty": "این {n} مورد در حافظهٔ دستگاه نیست و نمایش داده نمی‌شود.",
-        "media": "[رسانه]",
-    },
+        "h_cfg": "设置备份", "cfg_export": "导出设置到剪贴板", "cfg_export_sub": "全部设置（含例外）写成 JSON 复制到剪贴板",
+        "cfg_import": "从剪贴板导入设置", "cfg_import_sub": "读取剪贴板里的设置 JSON，校验通过并确认后覆盖当前设置",
+        "cfg_exported": "已导出 {n} 项设置到剪贴板", "cfg_export_fail": "导出失败", "cfg_bad": "导入失败：剪贴板内容不是有效的设置 JSON",
+        "cfg_confirm_title": "导入设置", "cfg_confirm": "将导入 {n} 项设置并覆盖当前值，继续？", "cfg_apply": "导入", "cfg_cancel": "取消", "cfg_done": "已导入 {n} 项设置",
 }
-_LANGS = ("zh", "ru", "en", "fa")
-_LANG_NAMES = ["中文", "Русский", "English", "فارسی"]
 
 
 # Chaquopy：dynamic_proxy(...) 必须直接作为基类
@@ -550,14 +455,8 @@ class JumpToLatestPlugin(BasePlugin):
 
     # ============================================================ settings helpers
 
-    def _lang(self):
-        try:
-            return _LANGS[int(self.get_setting("ui_lang", 0))]
-        except Exception:
-            return "zh"
-
     def _t(self, key, **kw):
-        s = _T.get(self._lang(), _T["zh"]).get(key) or _T["zh"].get(key, key)
+        s = _T.get(key, key)
         return s.format(**kw) if kw else s
 
     def _on(self, key):
@@ -2469,7 +2368,7 @@ class JumpToLatestPlugin(BasePlugin):
         prev = self._num_ok.get(key, d)
         if n is None:
             self.set_setting(key, str(prev), reload_settings=True)
-            self._log("INFO", f"input {key} rejected", [f"raw={str(value)[:40]!r} kept={prev}"])
+            self._log("INFO", f"input {key} rejected", [f"raw={str(value)[:40]!r} kept={prev}"], mod="SET")
             try:
                 from ui.bulletin import BulletinHelper
                 BulletinHelper.show_error(self._t("bad_num", lo=lo, hi=hi, n=prev))
@@ -2477,6 +2376,7 @@ class JumpToLatestPlugin(BasePlugin):
                 pass
         else:
             self._num_ok[key] = n
+            self._log("INFO", f"setting {key}={n}", mod="SET")
             if str(value) != str(n):
                 self.set_setting(key, str(n), reload_settings=True)
         self._reload()
@@ -2552,7 +2452,7 @@ class JumpToLatestPlugin(BasePlugin):
             return "PEEK"
         if "pending" in low or low.startswith("seen") or " bar" in low or " mentions=" in low or "panel" in low:
             return "BAR"
-        if low.startswith(("setting", "num ", "settings")):
+        if low.startswith(("setting", "num ", "settings", "input ")):
             return "SET"
         if low.startswith(("record", "exception")):
             return "REC"
@@ -2604,7 +2504,7 @@ class JumpToLatestPlugin(BasePlugin):
         head = [f"Jump To Latest {__version__}",
                 f"settings jump={self._on('jump')} bar={self._on('bar')} "
                 f"scope={[c for c in _CATS if self._in_scope(c)]} peek_mode={self._peek_mode()}/{len(self._peeks)} resume={bool(self.get_setting('resume', False))}"
-                f"/{self._resume_min()} native_bottom={self._native_on()} cooldown={self._num('cool_sec')}s lang={self._lang()}",
+                f"/{self._resume_min()} native_bottom={self._native_on()} cooldown={self._num('cool_sec')}s",
                 f"pending dialogs={len(self._pend)} items={sum(len(p.get('m', [])) for p in self._pend.values())}",
                 f"open chats tracked={len(self._chats)}", ""]
         return self._anon_text("\n".join(head + self._logs))
@@ -2640,51 +2540,55 @@ class JumpToLatestPlugin(BasePlugin):
         t = self._t
         scope_sum = self._scope_sum()
         items = [
-            Header(text=t("h_general")),
-            Selector(key="ui_lang", text=t("ui_lang"), default=0, items=_LANG_NAMES,
-                     on_change=lambda *a: self._reload()),
             Header(text=t("h_jump")),
-            Switch(key="jump", text=t("jump"), default=True, subtext=t("jump_sub")),
+            Switch(key="jump", text=t("jump"), default=True, subtext=t("jump_sub"),
+                   on_change=lambda v=None, *a: self._sw_changed("jump", v)),
             Text(text=t("scope"), subtext=scope_sum, create_sub_fragment=self._scope_page),
             Text(text=t("exc"), subtext=t("exc_sum", n=len(self._exc)) if self._exc else t("exc_none"),
                  create_sub_fragment=self._exc_page),
             Text(text=t("rec"), subtext=t("rec_sum", n=len(self._recs)), create_sub_fragment=self._rec_page),
             Text(text=t("frm"), subtext=self._from_sum(), create_sub_fragment=self._from_page),
             Switch(key="resume", text=t("resume"), default=False, subtext=t("resume_sub"),
-                   on_change=lambda *a: self._reload_sw()),
+                   on_change=lambda v=None, *a: (self._sw_changed("resume", v), self._reload_sw())),
         ]
         if self.get_setting("resume", False):
             items.append(Input(key="resume_min", text=t("resume_min"), default="1",
                                subtext=t("resume_min_sub", n=self._resume_min()),
                                on_change=lambda v, *a: self._num_changed("resume_min", v)))
         items.append(Switch(key="undo", text=t("undo"), default=True, subtext=t("undo_sub"),
-                            on_change=lambda *a: self._reload_sw()))
+                            on_change=lambda v=None, *a: (self._sw_changed("undo", v), self._reload_sw())))
         if self._on("undo"):
             items.append(Input(key="undo_sec", text=t("undo_sec"), default="5",
                                subtext=t("undo_sec_sub", n=self._undo_sec()),
                                on_change=lambda v, *a: self._num_changed("undo_sec", v)))
-        items.append(Switch(key="long_top", text=t("long_top"), default=True, subtext=t("long_top_sub")))
-        items.append(Switch(key="native_bottom", text=t("native_bottom"), default=False, subtext=t("native_bottom_sub")))
+        items.append(Switch(key="long_top", text=t("long_top"), default=True, subtext=t("long_top_sub"),
+                            on_change=lambda v=None, *a: self._sw_changed("long_top", v)))
+        items.append(Switch(key="native_bottom", text=t("native_bottom"), default=False, subtext=t("native_bottom_sub"),
+                            on_change=lambda v=None, *a: self._sw_changed("native_bottom", v)))
         items.append(Input(key="cool_sec", text=t("cool_sec"), default="10", subtext=t("cool_sec_sub", n=self._num("cool_sec")),
                            on_change=lambda v, *a: self._num_changed("cool_sec", v)))
         items += [
             Divider(text=t("jump_note")),
             Header(text=t("h_bar")),
             Switch(key="bar", text=t("bar"), default=True, subtext=t("bar_sub"),
-                   on_change=lambda *a: self._soon("setting")),
+                   on_change=lambda v=None, *a: (self._sw_changed("bar", v), self._soon("setting"))),
             Divider(text=t("bar_how") + "\n" + t("bar_note")),
             Header(text=t("h_dev")),
             Switch(key="peek", text=t("peek"), default=True, subtext=t("peek_sub"),
-                   on_change=lambda *a: (run_on_ui_thread(self._peek_install), self._reload_sw())),
+                   on_change=lambda v=None, *a: (self._sw_changed("peek", v), run_on_ui_thread(self._peek_install), self._reload_sw())),
         ]
         if self._on("peek"):
             pm = 1 if self._peek_mode() == 2 else 0
-            items.append(Selector(key="peek_mode", text=t("peek_mode"), default=1, items=_T.get(self._lang(), _T["zh"])["pm_items"],
-                                  on_change=lambda *a: (run_on_ui_thread(self._peek_install), self._reload())))
+            items.append(Selector(key="peek_mode", text=t("peek_mode"), default=1, items=_T["pm_items"],
+                                  on_change=lambda v=None, *a: (self._sw_changed("peek_mode", v), run_on_ui_thread(self._peek_install), self._reload())))
             items.append(Divider(text=t("pm_sub%d" % pm)))
         items += [
-            Switch(key="dev_log", text=t("dev_log"), default=True),
+            Switch(key="dev_log", text=t("dev_log"), default=True,
+                   on_change=lambda v=None, *a: self._sw_changed("dev_log", v)),
             Text(text=t("dev_view"), subtext=t("dev_count", n=len(self._logs)), create_sub_fragment=self._log_page),
+            Header(text=t("h_cfg")),
+            Text(text=t("cfg_export"), subtext=t("cfg_export_sub"), on_click=lambda *a: self._cfg_export()),
+            Text(text=t("cfg_import"), subtext=t("cfg_import_sub"), on_click=lambda *a: self._cfg_import()),
         ]
         return self._fix_rows(items)
 
@@ -2696,7 +2600,7 @@ class JumpToLatestPlugin(BasePlugin):
         t = self._t
         return self._fix_rows([Header(text=t("frm"))] + [
             Switch(key="from_" + o, text=t("o_" + o), default=True, subtext=t("s_" + o),
-                   on_change=lambda *a: self._reload_sw())
+                   on_change=(lambda oo: (lambda v=None, *a: (self._sw_changed("from_" + oo, v), self._reload_sw())))(o))
             for o in self._origins()] + [Divider(text=t("from_note"))])
 
     def _scope_sum(self):
@@ -2786,6 +2690,170 @@ class JumpToLatestPlugin(BasePlugin):
         if not self._exteraless:
             self._reload()
 
+    # ---------------------------------------------------------- 设置备份（0.5.8：剪贴板 JSON 导出/导入）
+    # 只导出用户设置：开关、数字、peek_mode、生效范围、例外。运行数据（待看列表、记录、日志、
+    # anon_salt、ui_rev、ss_*/xj_* 派生显示值、搜索字）不导出。日志只记数量与结果，不记内容。
+    _CFG_BOOL = (("jump", True), ("resume", False), ("undo", True), ("long_top", True),
+                 ("native_bottom", False), ("bar", True), ("peek", True), ("dev_log", True))
+
+    def _sw_changed(self, key, v=None):
+        cur = self.get_setting(key, None) if v is None else v
+        self._log("INFO", f"setting {key}={cur}", mod="SET")
+
+    def _cfg_dict(self):
+        s = {k: bool(self.get_setting(k, d)) for k, d in self._CFG_BOOL}
+        for o in self._ORIGINS + ("preview",):
+            s["from_" + o] = bool(self.get_setting("from_" + o, True))
+        for c in _CATS:
+            s["sc_" + c] = bool(self.get_setting("sc_" + c, True))
+        for k in self._NUM:
+            s[k] = self._num(k)
+        s["peek_mode"] = 1 if self._peek_mode() == 2 else 0
+        s["exc_jump"] = {k: [v[0], v[1]] for k, v in self._exc.items()}
+        return s
+
+    def _cfg_export(self):
+        try:
+            s = self._cfg_dict()
+            copy_to_clipboard(json.dumps({"plugin": __id__, "version": __version__, "settings": s},
+                                         ensure_ascii=False, indent=2, sort_keys=True))
+            self._log("INFO", f"settings exported count={len(s)}", mod="SET")
+            self._bulletin(self._t("cfg_exported", n=len(s)))
+        except Exception as e:
+            self._log("WARN", f"settings export failed ({type(e).__name__})", mod="SET")
+            self._bulletin(self._t("cfg_export_fail"), error=True)
+
+    def _bulletin(self, text, error=False):
+        try:
+            from ui.bulletin import BulletinHelper
+            (BulletinHelper.show_error if error else BulletinHelper.show_info)(text)
+        except Exception:
+            pass
+
+    @staticmethod
+    def _clip_text():
+        """读剪贴板纯文本：SDK 只有 copy_to_clipboard（写），读走 Android ClipboardManager。"""
+        ctx = jclass("org.telegram.messenger.ApplicationLoader").applicationContext
+        cm = ctx.getSystemService("clipboard")
+        clip = cm.getPrimaryClip() if cm is not None else None
+        if clip is None or int(clip.getItemCount()) < 1:
+            return ""
+        item = clip.getItemAt(0)
+        txt = None
+        try:
+            txt = item.coerceToText(ctx)
+        except Exception:
+            txt = item.getText()
+        return str(txt) if txt is not None else ""
+
+    def _cfg_parse(self, text):
+        """校验导入 JSON，返回规范化设置 dict；非法抛 ValueError（只带原因码，不带内容）。"""
+        if not text or len(text) > 2000000:
+            raise ValueError("empty or too large")
+        try:
+            data = json.loads(text)
+        except Exception:
+            raise ValueError("not json")
+        if not isinstance(data, dict) or set(data) - {"plugin", "version", "settings"}:
+            raise ValueError("bad top level")
+        if data.get("plugin", __id__) != __id__ or not isinstance(data.get("settings"), dict):
+            raise ValueError("not this plugin")
+        if "version" in data and not isinstance(data["version"], str):
+            raise ValueError("bad version")
+        raw = data["settings"]
+        if not raw:
+            raise ValueError("no settings")
+        bools = {k for k, _d in self._CFG_BOOL}
+        bools |= {"from_" + o for o in self._ORIGINS + ("preview",)}
+        bools |= {"sc_" + c for c in _CATS}
+        if set(raw) - bools - set(self._NUM) - {"peek_mode", "exc_jump"}:
+            raise ValueError("unknown keys")
+        out = {}
+        for k, v in raw.items():
+            if k in bools:
+                if not isinstance(v, bool):
+                    raise ValueError("bad bool")
+                out[k] = v
+            elif k in self._NUM:
+                lo, hi, _d = self._NUM[k]
+                n = v if isinstance(v, int) and not isinstance(v, bool) else self._parse_num(v, lo, hi)
+                if n is None or not lo <= n <= hi:
+                    raise ValueError("bad number")
+                out[k] = n
+            elif k == "peek_mode":
+                if not isinstance(v, int) or isinstance(v, bool) or v not in (0, 1):
+                    raise ValueError("bad peek_mode")
+                out[k] = v
+            else:  # exc_jump
+                if not isinstance(v, dict) or len(v) > _EXC_MAX:
+                    raise ValueError("bad exceptions")
+                exc = {}
+                for ek, ev in v.items():
+                    parts = str(ek).split(":")
+                    if len(parts) != 2 or not all(x.lstrip("-").isdigit() and x.lstrip("-") for x in parts):
+                        raise ValueError("bad exception key")
+                    if (not isinstance(ev, (list, tuple)) or len(ev) != 2
+                            or not all(isinstance(x, str) for x in ev)
+                            or len(ev[0]) > 40 or ev[1] not in _CATS + ("pm", "group", "")):
+                        raise ValueError("bad exception value")
+                    exc[f"{int(parts[0])}:{int(parts[1])}"] = [ev[0], ev[1]]
+                out[k] = exc
+        return out
+
+    def _cfg_import(self):
+        try:
+            s = self._cfg_parse(self._clip_text())
+        except Exception as e:
+            self._log("WARN", f"settings import rejected ({e})", mod="SET")
+            self._bulletin(self._t("cfg_bad"), error=True)
+            return
+        def apply():
+            self._cfg_apply(s)
+        try:
+            f = get_last_fragment()
+            b = AlertDialogBuilder(f.getParentActivity() if f is not None else None)
+            b.set_title(self._t("cfg_confirm_title"))
+            b.set_message(self._t("cfg_confirm", n=len(s)))
+            b.set_positive_button(self._t("cfg_apply"), lambda *a: apply())
+            b.set_negative_button(self._t("cfg_cancel"),
+                                  lambda *a: self._log("INFO", f"settings import cancelled count={len(s)}", mod="SET"))
+            for x in (lambda: b.set_cancelable(True), lambda: b.set_canceled_on_touch_outside(True)):
+                try:
+                    x()
+                except Exception:
+                    pass
+            b.show()
+        except Exception as e:
+            self._log("WARN", f"settings import failed ({type(e).__name__})", mod="SET")
+            self._bulletin(self._t("cfg_bad"), error=True)
+
+    def _cfg_apply(self, s):
+        try:
+            for k, v in s.items():
+                if k == "exc_jump":
+                    old = list(self._exc)
+                    self._exc = {ek: [ev[0], ev[1]] for ek, ev in v.items()}
+                    self.set_setting("exc_jump", dict(self._exc))
+                    for ek in old:
+                        if ek not in self._exc:
+                            self.set_setting("xj_" + ek, False)
+                    for ek in self._exc:
+                        self.set_setting("xj_" + ek, True)
+                elif k in self._NUM:
+                    self.set_setting(k, str(v))
+                    self._num_ok[k] = v
+                else:
+                    self.set_setting(k, v)
+            self._sc_sync()
+            self._log("INFO", f"settings imported count={len(s)}", mod="SET")
+            self._bulletin(self._t("cfg_done", n=len(s)))
+            run_on_ui_thread(self._peek_install)
+            self._soon("setting")
+            self._reload()
+        except Exception as e:
+            self._log("WARN", f"settings import failed ({type(e).__name__})", mod="SET")
+            self._bulletin(self._t("cfg_bad"), error=True)
+
     # ============================================================ 例外（这些聊天不自动到底）
 
     def _load_exc(self):
@@ -2821,7 +2889,7 @@ class JumpToLatestPlugin(BasePlugin):
             self.set_setting("xj_" + key, bool(on))
         except Exception:
             pass
-        self._log("INFO", f"exception {'added' if on else 'removed'} {key}", [f"exceptions={len(self._exc)}"], mod="REC")
+        self._log("INFO", f"exception {'added' if on else 'removed'} {key}", [f"exceptions={len(self._exc)}"], mod="SET")
 
     def _exc_clear(self):
         keys = list(self._exc)
@@ -2832,7 +2900,7 @@ class JumpToLatestPlugin(BasePlugin):
                 self.set_setting("xj_" + k, False)
         except Exception:
             pass
-        self._log("INFO", f"exceptions cleared ({len(keys)})", mod="REC")
+        self._log("INFO", f"exceptions cleared ({len(keys)})", mod="SET")
         self._reload()
 
     def _dlg_title(self, acc, did):

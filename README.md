@@ -43,11 +43,11 @@
 
 | 插件 | 版本 | 功能 |
 |---|---|---|
-| [自动翻译 Auto Chat Translate](plugins/auto_chat_translate/) | 1.9.10 | 检测到「翻译为…」时自动开启整聊翻译，资料页简介自动翻译 |
-| [自动到底 Jump To Latest](plugins/jump_to_latest/) | 0.5.7 | 打开聊天直接到最新消息，未读 @ 与回复显示在置顶栏 |
-| [视觉隐私保护 Visual Privacy](plugins/visual_privacy/) | 0.1.7 | 指定范围内的照片、视频、GIF 自动盖上剧透遮罩，只改本机显示 |
+| [自动翻译 Auto Chat Translate](plugins/auto_chat_translate/) | 1.9.11 | 检测到「翻译为…」时自动开启整聊翻译，资料页简介自动翻译 |
+| [自动到底 Jump To Latest](plugins/jump_to_latest/) | 0.5.8 | 打开聊天直接到最新消息，未读 @ 与回复显示在置顶栏 |
+| [视觉隐私保护 Visual Privacy](plugins/visual_privacy/) | 0.1.8 | 指定范围内的照片、视频、GIF 自动盖上剧透遮罩，只改本机显示 |
 | [储存细化 Storage Tuner](plugins/storage_tuner/) | 0.3.0 | 在原生「存储使用情况」页补上精确缓存上限、自定义保留时长和自动清理 |
-| [媒体传输增强 Media Transfer Enhancer](plugins/video_max_quality/) | 0.4.6 | 视频直接发送用最高画质，传输显示速度和剩余时间，离开聊天不中断下载（合并了两个第三方插件，见 [致谢](#acknowledgments)） |
+| [媒体传输增强 Media Transfer Enhancer](plugins/video_max_quality/) | 0.4.7 | 视频直接发送用最高画质，传输显示速度和剩余时间，离开聊天不中断下载（合并了两个第三方插件，见 [致谢](#acknowledgments)） |
 
 下载：[Releases](https://github.com/XVSVTsama/XVSVT-Telegram-Plugins/releases)，或 Telegram 频道 [@xvsvts](https://t.me/xvsvts)（每次发行后自动推送全部插件文件）。每次发行一次性包含全部已发行插件、`SHA256SUMS` 和它的签名 `SHA256SUMS.sig`。列在 `release/HOLD` 里的插件只公开源码、参与构建和测试，暂不进入 Release。
 

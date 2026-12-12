@@ -234,8 +234,8 @@ chk("NagramXF: empty input = normal list", not P._q and P._st.get("chat_q_privat
 
 # ---------------- 四种语言都有「清除搜索」 ----------------
 T = ns["_T"]
-chk("search_clr in all four languages", all("search_clr" in T[l] and "{n}" in T[l]["search_clr"] for l in ("zh", "ru", "en", "fa")))
-chk("zh clear row text", T["zh"]["search_clr"].format(n=3) == "清除搜索（3 个结果）")
+chk("search_clr present (Chinese only)", "search_clr" in T and "{n}" in T["search_clr"])
+chk("zh clear row text", T["search_clr"].format(n=3) == "清除搜索（3 个结果）")
 
 print(f"{n_pass[0]} passed, {len(fails)} failed")
 print("ALL PASS" if not fails else "SOME FAIL: " + ", ".join(fails))

@@ -31,16 +31,18 @@ Visual Privacy（视觉隐私保护）— 把聊天里的照片、视频、GIF �
     从不自动开启「我发出」）+「暂时全部显示 / 结束全部显示」+ 关闭。原来的「本次显示全部」并入这里（离开对话或 10 分钟后恢复）。
   - 小锁标记（0.1.5）：ChatMessageCell.drawBlurredPhoto(Canvas) after-hook，只给插件当前标记表里、遮罩正显示着的媒体
     右上角画一个小锁（不含发送者剧透、点开后、撤销后、临时全部显示）；开关 badge_on，Hook 出错只关这个功能。
-  - 设置界面语言：中文（默认）/ Русский / English / فارسی；开发者日志固定英文。
+  - 设置界面只保留中文；开发者日志固定英文。
+  - 设置导出 / 导入（0.1.8）：全部设置（开关、生效范围、时间范围、例外列表）导出为 JSON 到剪贴板；
+    从剪贴板导入时先校验结构 / 类型 / 范围，非法拒绝，合法弹窗确认后才应用；日志只记数量与结果，不记内容。
 
 兼容：exteraless、Nagram XF（plugin 版）。
 """
 
 __id__ = "visual_privacy"
 __name__ = "视觉隐私保护 Visual Privacy"
-__description__ = "视觉隐私保护：把指定范围内的照片、视频、GIF 显示为剧透遮罩，点按才看得到。只改本机显示，编辑/重发前自动还原。界面支持中/俄/英/波斯语。"
+__description__ = "视觉隐私保护：把指定范围内的照片、视频、GIF 显示为剧透遮罩，点按才看得到。只改本机显示，编辑/重发前自动还原。"
 __author__ = "@XVSVT"
-__version__ = "0.1.7"
+__version__ = "0.1.8"
 __min_version__ = "11.12.0"
 # exteraless 权限模型：hooks（Xposed Hook）+ messages.read（读消息对象、监听 NotificationCenter）
 # + messages.send：只为拿到 SendMessagesHelper 类来 Hook 编辑 / 重发、在发出前还原插件加的遮罩
@@ -57,6 +59,7 @@ import re
 import hmac
 import hashlib
 import os
+import json
 
 _sleep = time.sleep   # 后台建索引时让出 GIL（模块加载时绑定，测试替换 time 模块也不影响）
 
@@ -124,968 +127,243 @@ _RE_DKEY = re.compile(r"\d{1,3}:-?\d{1,20}")
 
 _ICON_MAIN = "msg_spoiler"
 
-# ---------------------------------------------------------------- i18n（仅界面；日志固定英文）
-
-_LANGS = ["中文", "Русский", "English", "فارسی"]
-_LANG_CODES = ["zh", "ru", "en", "fa"]
+# ---------------------------------------------------------------- 界面文案（只保留中文；日志固定英文）
 
 _T = {
-    'zh': {
-        'lang': '界面语言',
-        'h_general': '通用',
-        'h_blur': '打码',
-        'h_adv': '高级',
-        'exc': '例外',
-        'exc_none': '未设置',
-        'exc_sum': '{n} 个对话 · {m} 个转发来源',
-        'exc_intro': '例外里的对话不打码，适合信任的人、群组、频道和机器人。收藏夹另外按「转发自哪里」放行。',
-        'h_exc_dlg': '指定对话',
-        'h_exc_saved': '收藏夹',
-        'cat_sub': '已设 {n} 个',
-        'cat_sub_private': '含私密聊天 · 已设 {n} 个',
-        'exc_src': '按转发来源',
-        'exc_src_sub': '已设 {n} 个 · 收藏夹里出现过 {m} 个来源',
-        'src_intro': '收藏夹里的照片、视频、GIF，如果转发自这里打开的来源，就不打码。列表来自插件处理收藏夹媒体时记下的转发来源。',
-        'src_none': '还没有记下转发来源。打开收藏夹看看带媒体的转发消息，来源就会出现在这里。',
-        'src_unknown': '未知来源（{id}）',
-        'search': '搜索',
-        'search_sub': '点按输入名称、@用户名或 id',
-        'search_cur': '当前：{q}',
-        'search_clr': '清除搜索（{n} 个结果）',
-        'h_sel': '已设为例外（{n}）',
-        'h_all': '全部（{n}）',
-        'h_found': '搜索结果（{n}）',
-        'list_more': '只显示前 {n} 个，用搜索可以找到其余的。',
-        'list_none': '没有找到',
-        'idx_loading': '正在读取对话列表，稍后自动刷新',
-        't_secret': '私密聊天',
-        'clr_exc': '清除全部例外（{n}）',
-        'clr_exc_done': '已清除全部例外',
-        'tip_exc': '可把信任的对话设为例外，不打码',
-        'enabled': '自动打码',
-        'enabled_sub': '把生效范围内的照片、视频、GIF 显示为剧透遮罩，点按即可查看。只改本机显示，不改消息本身',
-        'scope': '生效范围',
-        'scope_intro': '按消息所在的对话和发送者，选择哪些照片、视频、GIF 要打码。贴纸、网页预览、圆形视频、阅后即焚不处理。',
-        'scope_none': '未选择任何类型（不会打码）',
-        'scope_sep': '、',
-        'sc_part': '部分开启 {n}/{m}',
-        'saved': '收藏夹',
-        'private': '私聊',
-        'sc_noncontacts': '非联系人发来',
-        'sc_contacts': '联系人发来',
-        'sc_own': '自己发出',
-        'secret': '私密聊天',
-        'groups': '群组',
-        'channels': '频道',
-        'bots': '机器人',
-        'use_hooks': '使用 Hook（推荐）',
-        'use_hooks_sub': '在消息显示之前打码，不会闪现；编辑或重发插件打过码的消息前自动还原，遮罩不会被保存或发出。'
-                         '关闭后改用回退模式：消息加载后再打码，可能先闪现一下原图；编辑或重发插件打过码的媒体时，遮罩可能被一起保存进本地或发出',
-        'recover': '重新遮住已点开的剧透',
-        'recover_sub': '发送者本来就加了剧透、你已经点开的媒体，再次显示时重新遮住（每条只遮一次，再点开就不再遮）',
-        'tip_ssd': '剧透遮罩被客户端设置关掉了',
-        'tip_ssd_sub': '检测到客户端开启了「直接显示剧透媒体」一类的设置，遮罩不会显示，本插件现在无效。请在客户端设置里关闭它',
-        'tip_fb': 'Hook 出错，本次已改用回退模式',
-        'tip_fb_sub': '可能先闪现原图，编辑、重发不受保护。重启客户端或重新打开「使用 Hook」会再试一次；详情见开发者日志',
-        'menu_show_all': '本次显示全部',
-        'show_all_on': '本对话本次不打码，离开对话或 10 分钟后恢复',
-        'show_all_off': '已恢复打码',
-        'show_all_disabled': '视觉隐私保护的自动打码没有开启',
-        'h_log': '开发者日志',
-        'log_on': '记录开发者日志',
-        'log_on_sub': '关闭后不再写入任何日志，已有日志保留',
-        'log_view': '查看开发者日志',
-        'log_count': '{n} 条 · 英文',
-        'log_copy': '复制完整报告',
-        'log_copy_sub': '含环境、设置和全部日志，发给开发者用',
-        'log_clear': '清空全部日志',
-        'log_copied': '完整报告已复制',
-        'log_cleared': '已清空全部日志',
-        'log_empty': '暂无日志',
-        'log_off_note': '日志记录已关闭',
-        'log_line_copied': '这一行已复制',
-        'log_tip': '显示最近 {n} 条，最新的在最上面。点按可查看全部分支并复制。',
-        'log_recent': '最近日志',
-        'lvl_all': '共 {n} 条 · 报错 {e} · 警告 {w}',
-        'h_log_entry': '日志详情',
-        'copy': '复制',
-        'rec_on': '记录打码',
-        'rec_on_sub': '记录被遮住消息的类型、发送者和时间，不记内容。关闭后不再记录，已有记录保留',
-        'rec': '记录',
-        'rec_sum': '{n} 个对话 · 共 {m} 条',
-        'rec_intro': '插件第一次给一条照片、视频或 GIF 打码时，在它所在的对话下记一条：记录被遮住消息的类型、发送者和时间，不记内容；同一条消息只记一次。',
-        'rec_head': '对话（{n}）',
-        'rec_empty': '暂无记录',
-        'rec_off_note': '「记录打码」已关闭，不再计数，下面是已有记录',
-        'rec_row': '{type} · {n} 条 · {time}',
-        'rec_more': '只显示最近 {n} 个对话',
-        'rec_tip': '点按查看这个对话里被遮住的消息，长按可删除这一条记录',
-        'rec_clear': '删除全部记录（{n}）',
-        'rec_cleared': '已删除全部记录',
-        'rec_deleted': '已删除这条记录',
-        'rec_unknown': '未知对话（{id}）',
-        'rec_open': '打开对话',
-        'rec_del': '删除这条记录',
-        'rec_detail': '{type} · 共 {n} 条\n首次：{first}\n最近：{last}',
-        'rt_saved': '收藏夹',
-        'rt_private': '私聊',
-        'rt_secret': '私密聊天',
-        'rt_group': '群组',
-        'rt_channel': '频道',
-        'rt_bot': '机器人',
-        'd_today': '今天 {hm}',
-        'd_md': '{m}月{d}日 {hm}',
-        'd_ymd': '{y}年{m}月{d}日',
-        'rd_msg_deleted': '已删除这一条明细',
-        'rd_gone': '这个对话已没有记录',
-        'rd_del': '删除这个对话的记录',
-        'rd_tip': '点按跳到这条消息，长按删除这一条明细',
-        'rd_none': '没有明细',
-        'rd_early': '早期记录无明细（{n} 条）',
-        'st_off': '已撤销',
-        'st_on': '仍遮住',
-        'rd_sub': '{date} · 遮住于 {ts}',
-        'rd_head': '被遮住的消息（{n}）',
-        'k_gif': 'GIF',
-        'k_video': '视频',
-        'k_photo': '照片',
-        'footer': '反馈问题时，打开查看开发者日志，复制完整报告发给开发者即可。',
-    },
-    'ru': {
-        'lang': 'Язык интерфейса',
-        'h_general': 'Общие',
-        'h_blur': 'Скрытие',
-        'h_adv': 'Дополнительно',
-        'exc': 'Исключения',
-        'exc_none': 'Не заданы',
-        'exc_sum': 'Чатов: {n} · источников пересылки: {m}',
-        'exc_intro': 'В чатах-исключениях медиа не скрываются — для людей, групп, каналов и ботов, которым вы доверяете. В Избранном можно отдельно разрешить медиа по источнику пересылки.',
-        'h_exc_dlg': 'Выбранные чаты',
-        'h_exc_saved': 'Избранное',
-        'cat_sub': 'Выбрано: {n}',
-        'cat_sub_private': 'Включая секретные чаты · выбрано: {n}',
-        'exc_src': 'По источнику пересылки',
-        'exc_src_sub': 'Выбрано: {n} · встречалось в Избранном: {m}',
-        'src_intro': 'Фото, видео и GIF в Избранном, пересланные из включённых здесь источников, не скрываются. В списке — источники пересылок, которые плагин заметил в Избранном.',
-        'src_none': 'Источники пересылок пока не встречались. Откройте Избранное с пересланными медиа — они появятся здесь.',
-        'src_unknown': 'Неизвестный источник ({id})',
-        'search': 'Поиск',
-        'search_sub': 'Нажмите, чтобы ввести название, @имя или id',
-        'search_cur': 'Сейчас: {q}',
-        'search_clr': 'Сбросить поиск ({n})',
-        'h_sel': 'Исключения ({n})',
-        'h_all': 'Все ({n})',
-        'h_found': 'Найдено ({n})',
-        'list_more': 'Показаны первые {n}. Остальные можно найти поиском.',
-        'list_none': 'Ничего не найдено',
-        'idx_loading': 'Загружается список чатов, страница обновится сама',
-        't_secret': 'Секретный чат',
-        'clr_exc': 'Удалить все исключения ({n})',
-        'clr_exc_done': 'Все исключения удалены',
-        'tip_exc': 'Чаты, которым вы доверяете, можно сделать исключениями — там медиа не скрываются',
-        'enabled': 'Автоматически скрывать медиа',
-        'enabled_sub': 'Фото, видео и GIF в выбранных чатах показываются под спойлером, нажмите, чтобы посмотреть. Меняется только отображение на этом устройстве',
-        'scope': 'Где действует',
-        'scope_intro': 'Выберите по чату и отправителю, какие фото, видео и GIF скрывать. Стикеры, превью ссылок, видеосообщения и исчезающие медиа не трогаются.',
-        'scope_none': 'Ничего не выбрано (ничего не скрывается)',
-        'scope_sep': ', ',
-        'sc_part': 'Частично {n}/{m}',
-        'saved': 'Избранное',
-        'private': 'Личные чаты',
-        'sc_noncontacts': 'От не контактов',
-        'sc_contacts': 'От контактов',
-        'sc_own': 'Мои сообщения',
-        'secret': 'Секретные чаты',
-        'groups': 'Группы',
-        'channels': 'Каналы',
-        'bots': 'Боты',
-        'use_hooks': 'Использовать хуки (рекомендуется)',
-        'use_hooks_sub': 'Медиа скрываются до показа, без мигания; перед редактированием или повторной отправкой сообщения, скрытого плагином, спойлер снимается и не сохраняется и не отправляется. '
-                         'Если выключить — запасной режим: медиа скрываются после загрузки, оригинал может мелькнуть; при редактировании или повторной отправке такого медиа спойлер может сохраниться локально или уйти на сервер',
-        'recover': 'Снова скрывать открытые спойлеры',
-        'recover_sub': 'Медиа, которые отправитель сам пометил спойлером и вы уже открыли, снова скрываются при следующем показе (один раз; если открыть снова — больше не скрываются)',
-        'tip_ssd': 'Спойлеры отключены настройкой клиента',
-        'tip_ssd_sub': 'В клиенте включена настройка вроде «Показывать спойлеры сразу»: размытие не рисуется, плагин не работает. Выключите её в настройках клиента',
-        'tip_fb': 'Ошибка хука, включён запасной режим',
-        'tip_fb_sub': 'Оригинал может мелькнуть, редактирование и повторная отправка не защищены. Перезапустите клиент или снова включите «Использовать хуки»; подробности в журнале',
-        'menu_show_all': 'Показать всё (сейчас)',
-        'show_all_on': 'В этом чате медиа сейчас не скрываются; снова скроются, когда вы выйдете из чата или через 10 минут',
-        'show_all_off': 'Скрытие снова включено',
-        'show_all_disabled': 'Автоскрытие визуальной приватности выключено',
-        'h_log': 'Журнал разработчика',
-        'log_on': 'Вести журнал разработчика',
-        'log_on_sub': 'Если выключить, новые строки не пишутся, старые остаются',
-        'log_view': 'Открыть журнал',
-        'log_count': 'Записей: {n} · English',
-        'log_copy': 'Копировать полный отчёт',
-        'log_copy_sub': 'Окружение, настройки и весь журнал — для разработчика',
-        'log_clear': 'Очистить весь журнал',
-        'log_copied': 'Отчёт скопирован',
-        'log_cleared': 'Журнал очищен',
-        'log_empty': 'Журнал пуст',
-        'log_off_note': 'Журнал выключен',
-        'log_line_copied': 'Строка скопирована',
-        'log_tip': 'Последние {n} записей, новые сверху. Нажмите, чтобы увидеть все ветви и скопировать.',
-        'log_recent': 'Последние записи',
-        'lvl_all': 'Всего {n} · ошибок {e} · предупреждений {w}',
-        'h_log_entry': 'Запись журнала',
-        'copy': 'Копировать',
-        'rec_on': 'Вести учёт скрытия',
-        'rec_on_sub': 'Записывает тип, отправителя и время скрытых сообщений, без содержимого. Если выключить, запись останавливается, старые записи остаются',
-        'rec': 'Учёт',
-        'rec_sum': 'Чатов: {n} · всего {m}',
-        'rec_intro': 'Когда плагин впервые скрывает фото, видео или GIF, в его чате появляется запись: тип, отправитель и время скрытого сообщения, без содержимого; одно сообщение записывается один раз.',
-        'rec_head': 'Чаты ({n})',
-        'rec_empty': 'Записей пока нет',
-        'rec_off_note': '«Вести учёт скрытия» выключено, счёт не ведётся; ниже — старые записи',
-        'rec_row': '{type} · {n} шт. · {time}',
-        'rec_more': 'Показаны последние {n} чатов',
-        'rec_tip': 'Нажмите, чтобы увидеть скрытые сообщения этого чата; долгое нажатие — удалить запись',
-        'rec_clear': 'Удалить все записи ({n})',
-        'rec_cleared': 'Все записи удалены',
-        'rec_deleted': 'Запись удалена',
-        'rec_unknown': 'Неизвестный чат ({id})',
-        'rec_open': 'Открыть чат',
-        'rec_del': 'Удалить запись',
-        'rec_detail': '{type} · всего {n}\nВпервые: {first}\nПоследний раз: {last}',
-        'rt_saved': 'Избранное',
-        'rt_private': 'Личный чат',
-        'rt_secret': 'Секретный чат',
-        'rt_group': 'Группа',
-        'rt_channel': 'Канал',
-        'rt_bot': 'Бот',
-        'd_today': 'сегодня {hm}',
-        'd_md': '{d} {mon} {hm}',
-        'd_ymd': '{d} {mon} {y}',
-        'rd_msg_deleted': 'Запись о сообщении удалена',
-        'rd_gone': 'У этого чата больше нет записей',
-        'rd_del': 'Удалить записи этого чата',
-        'rd_tip': 'Нажмите, чтобы перейти к сообщению; долгое нажатие — удалить эту запись',
-        'rd_none': 'Подробностей нет',
-        'rd_early': 'Ранние записи без подробностей ({n} шт.)',
-        'st_off': 'скрытие снято',
-        'st_on': 'всё ещё скрыто',
-        'rd_sub': '{date} · скрыто {ts}',
-        'rd_head': 'Скрытые сообщения ({n})',
-        'k_gif': 'GIF',
-        'k_video': 'Видео',
-        'k_photo': 'Фото',
-        'footer': 'Чтобы сообщить о проблеме, откройте журнал и скопируйте полный отчёт.',
-    },
-    'en': {
-        'lang': 'Interface language',
-        'h_general': 'General',
-        'h_blur': 'Blurring',
-        'h_adv': 'Advanced',
-        'exc': 'Exceptions',
-        'exc_none': 'None',
-        'exc_sum': '{n} chats · {m} forward sources',
-        'exc_intro': 'Media in exception chats are not blurred. Use it for people, groups, channels and bots you trust. In Saved Messages you can also allow media by where they were forwarded from.',
-        'h_exc_dlg': 'Chosen chats',
-        'h_exc_saved': 'Saved Messages',
-        'cat_sub': '{n} chosen',
-        'cat_sub_private': 'Includes secret chats · {n} chosen',
-        'exc_src': 'By forward source',
-        'exc_src_sub': '{n} chosen · {m} seen in Saved Messages',
-        'src_intro': 'Photos, videos and GIFs in Saved Messages forwarded from a source turned on here are not blurred. The list shows the forward sources the plugin noticed in Saved Messages.',
-        'src_none': 'No forward sources noticed yet. Open Saved Messages with some forwarded media and they will show up here.',
-        'src_unknown': 'Unknown source ({id})',
-        'search': 'Search',
-        'search_sub': 'Tap to type a name, @username or id',
-        'search_cur': 'Now: {q}',
-        'search_clr': 'Clear search ({n} results)',
-        'h_sel': 'Exceptions ({n})',
-        'h_all': 'All ({n})',
-        'h_found': 'Results ({n})',
-        'list_more': 'Showing the first {n}. Use search to find the rest.',
-        'list_none': 'Nothing found',
-        'idx_loading': 'Reading the chat list; this page refreshes by itself',
-        't_secret': 'Secret chat',
-        'clr_exc': 'Clear all exceptions ({n})',
-        'clr_exc_done': 'All exceptions cleared',
-        'tip_exc': 'You can make trusted chats exceptions so their media are not blurred',
-        'enabled': 'Blur media automatically',
-        'enabled_sub': 'Photos, videos and GIFs in the chosen chats are shown under a spoiler; tap to view. Only the display on this device changes',
-        'scope': 'Where it applies',
-        'scope_intro': 'Choose by chat and sender which photos, videos and GIFs get blurred. Stickers, link previews, round videos and self-destructing media are left alone.',
-        'scope_none': 'Nothing selected (nothing is blurred)',
-        'scope_sep': ', ',
-        'sc_part': 'Partly on {n}/{m}',
-        'saved': 'Saved Messages',
-        'private': 'Private chats',
-        'sc_noncontacts': 'From non-contacts',
-        'sc_contacts': 'From contacts',
-        'sc_own': 'Sent by me',
-        'secret': 'Secret chats',
-        'groups': 'Groups',
-        'channels': 'Channels',
-        'bots': 'Bots',
-        'use_hooks': 'Use hooks (recommended)',
-        'use_hooks_sub': 'Media are blurred before they are shown, with no flash; before a message the plugin blurred is edited or resent, the blur is removed so it is never saved or sent. '
-                         'When off, fallback mode: media are blurred after loading and may flash first; editing or resending such media may save the blur locally or send it',
-        'recover': 'Re-cover opened spoilers',
-        'recover_sub': 'Media the sender already marked as spoiler and you have opened are covered again the next time they are shown (once each; open it again and it stays open)',
-        'tip_ssd': 'Spoilers are turned off by a client setting',
-        'tip_ssd_sub': 'A setting like "Show spoilers directly" is on in the client, so no blur is drawn and this plugin has no effect. Turn it off in the client settings',
-        'tip_fb': 'Hook failed, using fallback mode for now',
-        'tip_fb_sub': 'Media may flash and editing or resending is not protected. Restart the client or turn "Use hooks" on again to retry; see the developer log',
-        'menu_show_all': 'Show all for now',
-        'show_all_on': 'Media in this chat are not blurred for now; blurring returns when you leave the chat or after 10 minutes',
-        'show_all_off': 'Blurring restored',
-        'show_all_disabled': 'Visual privacy auto-blur is off',
-        'h_log': 'Developer log',
-        'log_on': 'Record developer log',
-        'log_on_sub': 'When off, nothing new is written; existing lines stay',
-        'log_view': 'View developer log',
-        'log_count': '{n} entries · English',
-        'log_copy': 'Copy full report',
-        'log_copy_sub': 'Environment, settings and the whole log, for the developer',
-        'log_clear': 'Clear all logs',
-        'log_copied': 'Full report copied',
-        'log_cleared': 'All logs cleared',
-        'log_empty': 'Log is empty',
-        'log_off_note': 'Logging is off',
-        'log_line_copied': 'Line copied',
-        'log_tip': 'Latest {n} entries, newest first. Tap to see every branch and copy it.',
-        'log_recent': 'Recent lines',
-        'lvl_all': '{n} entries · {e} errors · {w} warnings',
-        'h_log_entry': 'Log entry',
-        'copy': 'Copy',
-        'rec_on': 'Record blurring',
-        'rec_on_sub': 'Records the type, sender and time of blurred messages, never their content. When off, nothing new is recorded; existing records stay',
-        'rec': 'Records',
-        'rec_sum': '{n} chats · {m} in total',
-        'rec_intro': 'The first time the plugin blurs a photo, video or GIF, an entry is added under its chat: the type, sender and time of the blurred message, no content; each message is recorded once.',
-        'rec_head': 'Chats ({n})',
-        'rec_empty': 'No records yet',
-        'rec_off_note': '"Record blurring" is off, nothing new is counted; existing records below',
-        'rec_row': '{type} · {n} blurred · {time}',
-        'rec_more': 'Showing the latest {n} chats',
-        'rec_tip': 'Tap to see the blurred messages of the chat; long-press to delete the record',
-        'rec_clear': 'Delete all records ({n})',
-        'rec_cleared': 'All records deleted',
-        'rec_deleted': 'Record deleted',
-        'rec_unknown': 'Unknown chat ({id})',
-        'rec_open': 'Open chat',
-        'rec_del': 'Delete this record',
-        'rec_detail': '{type} · {n} in total\nFirst: {first}\nLatest: {last}',
-        'rt_saved': 'Saved Messages',
-        'rt_private': 'Private chat',
-        'rt_secret': 'Secret chat',
-        'rt_group': 'Group',
-        'rt_channel': 'Channel',
-        'rt_bot': 'Bot',
-        'd_today': 'Today {hm}',
-        'd_md': '{mon} {d}, {hm}',
-        'd_ymd': '{mon} {d}, {y}',
-        'rd_msg_deleted': 'Entry deleted',
-        'rd_gone': 'No records left for this chat',
-        'rd_del': "Delete this chat's records",
-        'rd_tip': 'Tap to jump to the message; long-press to delete this entry',
-        'rd_none': 'No details',
-        'rd_early': 'Earlier records have no details ({n})',
-        'st_off': 'blur removed',
-        'st_on': 'still blurred',
-        'rd_sub': '{date} · blurred {ts}',
-        'rd_head': 'Blurred messages ({n})',
-        'k_gif': 'GIF',
-        'k_video': 'Video',
-        'k_photo': 'Photo',
-        'footer': 'To report a problem, open the developer log and copy the full report.',
-    },
-    'fa': {
-        'lang': 'زبان رابط',
-        'h_general': 'عمومی',
-        'h_blur': 'محو کردن',
-        'h_adv': 'پیشرفته',
-        'exc': 'استثناها',
-        'exc_none': 'تنظیم نشده',
-        'exc_sum': '{n} گفتگو · {m} منبع بازارسال',
-        'exc_intro': 'رسانه\u200cهای گفتگوهای استثنا محو نمی\u200cشوند؛ برای افراد، گروه\u200cها، کانال\u200cها و ربات\u200cهای مورد اعتماد. در پیام\u200cهای ذخیره\u200cشده می\u200cتوانید بر اساس منبع بازارسال هم اجازه دهید.',
-        'h_exc_dlg': 'گفتگوهای انتخاب\u200cشده',
-        'h_exc_saved': 'پیام\u200cهای ذخیره\u200cشده',
-        'cat_sub': '{n} انتخاب\u200cشده',
-        'cat_sub_private': 'شامل گفتگوهای محرمانه · {n} انتخاب\u200cشده',
-        'exc_src': 'بر اساس منبع بازارسال',
-        'exc_src_sub': '{n} انتخاب\u200cشده · {m} منبع دیده\u200cشده در پیام\u200cهای ذخیره\u200cشده',
-        'src_intro': 'عکس\u200cها، ویدیوها و GIFهای پیام\u200cهای ذخیره\u200cشده که از منبعی روشن\u200cشده در اینجا بازارسال شده\u200cاند محو نمی\u200cشوند. فهرست، منابع بازارسالی است که افزونه در پیام\u200cهای ذخیره\u200cشده دیده است.',
-        'src_none': 'هنوز منبع بازارسالی دیده نشده. پیام\u200cهای ذخیره\u200cشده\u200cای را که رسانهٔ بازارسال\u200cشده دارند باز کنید تا منابع اینجا نمایش داده شوند.',
-        'src_unknown': 'منبع ناشناخته ({id})',
-        'search': 'جستجو',
-        'search_sub': 'برای نوشتن نام، @نام\u200cکاربری یا شناسه بزنید',
-        'search_cur': 'اکنون: {q}',
-        'search_clr': 'پاک کردن جستجو ({n} نتیجه)',
-        'h_sel': 'استثناها ({n})',
-        'h_all': 'همه ({n})',
-        'h_found': 'نتایج ({n})',
-        'list_more': 'فقط {n} مورد اول نمایش داده می\u200cشود؛ بقیه را با جستجو پیدا کنید.',
-        'list_none': 'چیزی پیدا نشد',
-        'idx_loading': 'در حال خواندن فهرست گفتگوها؛ این صفحه خودش تازه می\u200cشود',
-        't_secret': 'گفتگوی محرمانه',
-        'clr_exc': 'پاک کردن همهٔ استثناها ({n})',
-        'clr_exc_done': 'همهٔ استثناها پاک شد',
-        'tip_exc': 'می\u200cتوانید گفتگوهای مورد اعتماد را استثنا کنید تا رسانه\u200cهایشان محو نشوند',
-        'enabled': 'محو خودکار رسانه',
-        'enabled_sub': 'عکس\u200cها، ویدیوها و GIFهای گفتگوهای انتخاب\u200cشده زیر پوشش اسپویلر نمایش داده می\u200cشوند؛ برای دیدن لمس کنید. فقط نمایش روی همین دستگاه تغییر می\u200cکند',
-        'scope': 'محدودهٔ اعمال',
-        'scope_intro': 'بر اساس گفتگو و فرستنده انتخاب کنید کدام عکس\u200cها، ویدیوها و GIFها محو شوند. استیکر، پیش\u200cنمایش پیوند، ویدیوی دایره\u200cای و رسانهٔ خودنابودشونده تغییر نمی\u200cکنند.',
-        'scope_none': 'چیزی انتخاب نشده (چیزی محو نمی\u200cشود)',
-        'scope_sep': '، ',
-        'sc_part': 'بخشی روشن {n}/{m}',
-        'saved': 'پیام\u200cهای ذخیره\u200cشده',
-        'private': 'گفتگوهای خصوصی',
-        'sc_noncontacts': 'از غیرمخاطبان',
-        'sc_contacts': 'از مخاطبان',
-        'sc_own': 'ارسال\u200cشده توسط من',
-        'secret': 'گفتگوهای محرمانه',
-        'groups': 'گروه\u200cها',
-        'channels': 'کانال\u200cها',
-        'bots': 'ربات\u200cها',
-        'use_hooks': 'استفاده از Hook (پیشنهادی)',
-        'use_hooks_sub': 'رسانه پیش از نمایش محو می\u200cشود و چشمک نمی\u200cزند؛ پیش از ویرایش یا ارسال دوبارهٔ پیامی که افزونه محو کرده، پوشش برداشته می\u200cشود تا ذخیره یا ارسال نشود. '
-                         'اگر خاموش باشد، حالت جایگزین: رسانه پس از بارگذاری محو می\u200cشود و ممکن است اصل آن لحظه\u200cای دیده شود؛ در ویرایش یا ارسال دوبارهٔ چنین رسانه\u200cای ممکن است پوشش ذخیره یا ارسال شود',
-        'recover': 'پوشاندن دوبارهٔ اسپویلرهای باز\u200cشده',
-        'recover_sub': 'رسانه\u200cای که فرستنده خودش اسپویلر کرده و شما باز کرده\u200cاید، دفعهٔ بعد دوباره پوشانده می\u200cشود (هر کدام یک بار؛ اگر دوباره باز کنید باز می\u200cماند)',
-        'tip_ssd': 'اسپویلرها با تنظیم برنامه خاموش شده\u200cاند',
-        'tip_ssd_sub': 'تنظیمی مانند «نمایش مستقیم اسپویلرها» در برنامه روشن است، پس پوششی کشیده نمی\u200cشود و این افزونه اثری ندارد. آن را در تنظیمات برنامه خاموش کنید',
-        'tip_fb': 'خطای Hook؛ فعلاً حالت جایگزین فعال است',
-        'tip_fb_sub': 'ممکن است رسانه لحظه\u200cای دیده شود و ویرایش یا ارسال دوباره محافظت نمی\u200cشود. برنامه را دوباره باز کنید یا «استفاده از Hook» را دوباره روشن کنید؛ جزئیات در گزارش توسعه\u200cدهنده',
-        'menu_show_all': 'فعلاً همه را نشان بده',
-        'show_all_on': 'رسانه\u200cهای این گفتگو فعلاً محو نمی\u200cشوند؛ با خروج از گفتگو یا پس از ۱۰ دقیقه دوباره محو می\u200cشوند',
-        'show_all_off': 'محو کردن دوباره فعال شد',
-        'show_all_disabled': 'محو خودکار حریم خصوصی تصویری خاموش است',
-        'h_log': 'گزارش توسعه\u200cدهنده',
-        'log_on': 'ثبت گزارش توسعه\u200cدهنده',
-        'log_on_sub': 'اگر خاموش باشد چیزی ثبت نمی\u200cشود؛ خطوط قبلی می\u200cمانند',
-        'log_view': 'مشاهدهٔ گزارش',
-        'log_count': '{n} مورد · English',
-        'log_copy': 'کپی گزارش کامل',
-        'log_copy_sub': 'محیط، تنظیمات و کل گزارش، برای توسعه\u200cدهنده',
-        'log_clear': 'پاک کردن همهٔ گزارش\u200cها',
-        'log_copied': 'گزارش کامل کپی شد',
-        'log_cleared': 'همهٔ گزارش\u200cها پاک شد',
-        'log_empty': 'گزارشی نیست',
-        'log_off_note': 'ثبت گزارش خاموش است',
-        'log_line_copied': 'خط کپی شد',
-        'log_tip': 'آخرین {n} مورد، جدیدترین بالا. برای دیدن همهٔ شاخه\u200cها و کپی لمس کنید.',
-        'log_recent': 'خطوط اخیر',
-        'lvl_all': '{n} مورد · {e} خطا · {w} هشدار',
-        'h_log_entry': 'جزئیات گزارش',
-        'copy': 'کپی',
-        'rec_on': 'ثبت محوسازی',
-        'rec_on_sub': 'نوع، فرستنده و زمان پیام\u200cهای محوشده را ثبت می\u200cکند، بدون محتوا. اگر خاموش باشد چیز تازه\u200cای ثبت نمی\u200cشود و سوابق قبلی می\u200cمانند',
-        'rec': 'سوابق',
-        'rec_sum': '{n} گفتگو · در مجموع {m}',
-        'rec_intro': 'وقتی افزونه برای اولین بار عکس، ویدیو یا GIF را محو می\u200cکند، موردی زیر گفتگوی آن ثبت می\u200cشود: نوع، فرستنده و زمان پیام محوشده، بدون محتوا؛ هر پیام فقط یک بار ثبت می\u200cشود.',
-        'rec_head': 'گفتگوها ({n})',
-        'rec_empty': 'هنوز سابقه\u200cای نیست',
-        'rec_off_note': '«ثبت محوسازی» خاموش است و چیزی شمرده نمی\u200cشود؛ سوابق قبلی در پایین',
-        'rec_row': '{type} · {n} مورد · {time}',
-        'rec_more': 'فقط {n} گفتگوی اخیر نمایش داده می\u200cشود',
-        'rec_tip': 'برای دیدن پیام\u200cهای محوشدهٔ این گفتگو بزنید؛ برای حذف سابقه نگه دارید',
-        'rec_clear': 'حذف همهٔ سوابق ({n})',
-        'rec_cleared': 'همهٔ سوابق حذف شد',
-        'rec_deleted': 'سابقه حذف شد',
-        'rec_unknown': 'گفتگوی ناشناخته ({id})',
-        'rec_open': 'باز کردن گفتگو',
-        'rec_del': 'حذف این سابقه',
-        'rec_detail': '{type} · در مجموع {n}\nاولین بار: {first}\nآخرین بار: {last}',
-        'rt_saved': 'پیام\u200cهای ذخیره\u200cشده',
-        'rt_private': 'گفتگوی خصوصی',
-        'rt_secret': 'گفتگوی محرمانه',
-        'rt_group': 'گروه',
-        'rt_channel': 'کانال',
-        'rt_bot': 'ربات',
-        'd_today': 'امروز {hm}',
-        'd_md': '{d} {mon}، {hm}',
-        'd_ymd': '{d} {mon} {y}',
-        'rd_msg_deleted': 'مورد حذف شد',
-        'rd_gone': 'این گفتگو دیگر سابقه\u200cای ندارد',
-        'rd_del': 'حذف سوابق این گفتگو',
-        'rd_tip': 'برای رفتن به پیام بزنید؛ برای حذف این مورد نگه دارید',
-        'rd_none': 'جزئیاتی نیست',
-        'rd_early': 'سوابق قدیمی جزئیات ندارند ({n} مورد)',
-        'st_off': 'محو برداشته شد',
-        'st_on': 'هنوز محو',
-        'rd_sub': '{date} · محو شده در {ts}',
-        'rd_head': 'پیام\u200cهای محوشده ({n})',
-        'k_gif': 'گیف',
-        'k_video': 'ویدیو',
-        'k_photo': 'عکس',
-        'footer': 'برای گزارش مشکل، گزارش توسعه\u200cدهنده را باز کنید و گزارش کامل را کپی کنید.',
-    },
-}
-
-# 0.1.3：生效范围按类型细分（类型开关 / 发送者 / 时间范围）的文字，合并进 _T（同名键覆盖旧文字）
-_T13 = {
-    'zh': {
-        'scope_intro': '每类对话单独设置：是否打码、按发送者、按消息时间。贴纸、网页预览、圆形视频、阅后即焚不处理。',
-        'sc_own': '我发出',
-        'sc_alloff': '全部关闭 0/{m}',
-        'sc_tap': '点按全部开启（只开类型和发送者，不改时间范围）',
-        'tp_on': '对这类对话打码',
-        'tp_on_sub': '关闭后这类对话里的媒体都不打码',
-        'h_sender': '发送者',
-        'snd_peer': '对方发出',
-        'snd_own': '我发出',
-        'h_time': '时间范围',
-        'tm_mode': '按消息时间',
-        'tm_0': '不限',
-        'tm_1': '最近几年',
-        'tm_2': '最近几月',
-        'tm_3': '最近几天',
-        'tm_4': '最近几小时',
-        'tm_5': '精确范围',
-        'tm_n_y': '年数',
-        'tm_n_m': '月数',
-        'tm_n_d': '天数',
-        'tm_n_h': '小时数',
-        'tm_n_sub': '{lo}–{hi} 的半角整数',
-        'tm_from': '开始时间',
-        'tm_to': '结束时间',
-        'tm_dt_sub': '12 位半角数字 yyyyMMddHHmm，留空表示不限',
-        'tm_intro': '按消息自己的发送时间判断，范围外的不打码，已经打过码的会撤销。「最近几年 / 几月」按日历往回推，时区跟随客户端；精确范围的结束时间包含那一分钟。',
-        'sm_off': '关',
-        'sm_on': '开',
-        'sm_sep': '·',
-        'ss_all': '全部发送者',
-        'ss_none': '无发送者',
-        'ss_peer': '对方',
-        'ss_own': '我',
-        'ss_noncontacts': '非联系人',
-        'ss_contacts': '联系人',
-        'tz_any': '不限',
-        'tz_y': '{n} 年内',
-        'tz_m': '{n} 个月内',
-        'tz_d': '{n} 天内',
-        'tz_h': '{n} 小时内',
-        'tz_ex': '{a} ~ {b}',
-        'err_title': '无法保存',
-        'err_int': '请输入 {lo}–{hi} 的半角整数（0-9）。已保留原值：{old}',
-        'err_dt': '请输入 12 位半角数字 yyyyMMddHHmm（例如 202612071530），或留空表示不限。已保留原值：{old}',
-        'err_order': '开始时间不能晚于结束时间。已保留原值：{old}',
-        'ok': '好',
-    },
-    'ru': {
-        'scope_intro': 'Каждый тип чатов настраивается отдельно: скрывать ли, от каких отправителей и за какое время. Стикеры, превью ссылок, видеосообщения и исчезающие медиа не трогаются.',
-        'sc_own': 'Мои сообщения',
-        'sc_alloff': 'Всё выключено 0/{m}',
-        'sc_tap': 'Нажмите, чтобы включить всё (только типы и отправителей, период не меняется)',
-        'tp_on': 'Скрывать в этом типе чатов',
-        'tp_on_sub': 'Если выключено, медиа в таких чатах не скрываются',
-        'h_sender': 'Отправитель',
-        'snd_peer': 'От собеседников',
-        'snd_own': 'Мои сообщения',
-        'h_time': 'Период',
-        'tm_mode': 'По времени сообщения',
-        'tm_0': 'Без ограничений',
-        'tm_1': 'Последние N лет',
-        'tm_2': 'Последние N месяцев',
-        'tm_3': 'Последние N дней',
-        'tm_4': 'Последние N часов',
-        'tm_5': 'Точный период',
-        'tm_n_y': 'Лет',
-        'tm_n_m': 'Месяцев',
-        'tm_n_d': 'Дней',
-        'tm_n_h': 'Часов',
-        'tm_n_sub': 'Целое число от {lo} до {hi} (цифры 0-9)',
-        'tm_from': 'Начало',
-        'tm_to': 'Конец',
-        'tm_dt_sub': '12 цифр yyyyMMddHHmm; пусто — без ограничения',
-        'tm_intro': 'Учитывается время отправки самого сообщения: вне периода медиа не скрываются, уже скрытые открываются. «Последние N лет / месяцев» отсчитываются по календарю в часовом поясе клиента; конец точного периода включает эту минуту.',
-        'sm_off': 'Выкл.',
-        'sm_on': 'Вкл.',
-        'sm_sep': '·',
-        'ss_all': 'все отправители',
-        'ss_none': 'нет отправителей',
-        'ss_peer': 'собеседники',
-        'ss_own': 'я',
-        'ss_noncontacts': 'не контакты',
-        'ss_contacts': 'контакты',
-        'tz_any': 'без ограничений',
-        'tz_y': 'за {n} г.',
-        'tz_m': 'за {n} мес.',
-        'tz_d': 'за {n} дн.',
-        'tz_h': 'за {n} ч.',
-        'tz_ex': '{a} ~ {b}',
-        'err_title': 'Не удалось сохранить',
-        'err_int': 'Введите целое число от {lo} до {hi} (цифры 0-9). Оставлено прежнее значение: {old}',
-        'err_dt': 'Введите 12 цифр yyyyMMddHHmm (например, 202612071530) или оставьте пустым. Оставлено прежнее значение: {old}',
-        'err_order': 'Начало не может быть позже конца. Оставлено прежнее значение: {old}',
-        'ok': 'OK',
-    },
-    'en': {
-        'scope_intro': 'Each type of chat has its own settings: whether to blur, by sender, and by message time. Stickers, link previews, round videos and self-destructing media are left alone.',
-        'sc_own': 'Sent by me',
-        'sc_alloff': 'All off 0/{m}',
-        'sc_tap': 'Tap to turn everything on (types and senders only; time ranges stay as they are)',
-        'tp_on': 'Blur in this type of chat',
-        'tp_on_sub': 'When off, media in these chats are not blurred',
-        'h_sender': 'Sender',
-        'snd_peer': 'Sent by others',
-        'snd_own': 'Sent by me',
-        'h_time': 'Time range',
-        'tm_mode': 'By message time',
-        'tm_0': 'Any time',
-        'tm_1': 'Last N years',
-        'tm_2': 'Last N months',
-        'tm_3': 'Last N days',
-        'tm_4': 'Last N hours',
-        'tm_5': 'Exact range',
-        'tm_n_y': 'Years',
-        'tm_n_m': 'Months',
-        'tm_n_d': 'Days',
-        'tm_n_h': 'Hours',
-        'tm_n_sub': 'Whole number {lo}–{hi} (digits 0-9)',
-        'tm_from': 'From',
-        'tm_to': 'To',
-        'tm_dt_sub': '12 digits yyyyMMddHHmm; leave empty for no limit',
-        'tm_intro': "Uses the time the message itself was sent: media outside the range are not blurred, and blurred ones are uncovered. \"Last N years / months\" count back on the calendar in the client's time zone; the end of an exact range includes that minute.",
-        'sm_off': 'Off',
-        'sm_on': 'On',
-        'sm_sep': '·',
-        'ss_all': 'all senders',
-        'ss_none': 'no senders',
-        'ss_peer': 'others',
-        'ss_own': 'me',
-        'ss_noncontacts': 'non-contacts',
-        'ss_contacts': 'contacts',
-        'tz_any': 'any time',
-        'tz_y': 'last {n} y',
-        'tz_m': 'last {n} mo',
-        'tz_d': 'last {n} d',
-        'tz_h': 'last {n} h',
-        'tz_ex': '{a} ~ {b}',
-        'err_title': 'Not saved',
-        'err_int': 'Enter a whole number from {lo} to {hi} (digits 0-9). Kept the previous value: {old}',
-        'err_dt': 'Enter 12 digits yyyyMMddHHmm (for example 202612071530), or leave it empty for no limit. Kept the previous value: {old}',
-        'err_order': 'The start cannot be later than the end. Kept the previous value: {old}',
-        'ok': 'OK',
-    },
-    'fa': {
-        'scope_intro': 'هر نوع گفتگو تنظیمات جداگانه دارد: محو شود یا نه، بر اساس فرستنده و بر اساس زمان پیام. استیکر، پیش\u200cنمایش پیوند، ویدیوی دایره\u200cای و رسانهٔ خودنابودشونده تغییر نمی\u200cکنند.',
-        'sc_own': 'ارسال\u200cشده توسط من',
-        'sc_alloff': 'همه خاموش 0/{m}',
-        'sc_tap': 'برای روشن کردن همه بزنید (فقط نوع\u200cها و فرستنده\u200cها؛ بازهٔ زمانی تغییر نمی\u200cکند)',
-        'tp_on': 'محو کردن در این نوع گفتگو',
-        'tp_on_sub': 'وقتی خاموش است، رسانه\u200cهای این گفتگوها محو نمی\u200cشوند',
-        'h_sender': 'فرستنده',
-        'snd_peer': 'ارسال\u200cشده توسط دیگران',
-        'snd_own': 'ارسال\u200cشده توسط من',
-        'h_time': 'بازهٔ زمانی',
-        'tm_mode': 'بر اساس زمان پیام',
-        'tm_0': 'بدون محدودیت',
-        'tm_1': 'چند سال اخیر',
-        'tm_2': 'چند ماه اخیر',
-        'tm_3': 'چند روز اخیر',
-        'tm_4': 'چند ساعت اخیر',
-        'tm_5': 'بازهٔ دقیق',
-        'tm_n_y': 'تعداد سال',
-        'tm_n_m': 'تعداد ماه',
-        'tm_n_d': 'تعداد روز',
-        'tm_n_h': 'تعداد ساعت',
-        'tm_n_sub': 'عدد صحیح {lo} تا {hi} (ارقام 0-9)',
-        'tm_from': 'از',
-        'tm_to': 'تا',
-        'tm_dt_sub': '۱۲ رقم لاتین yyyyMMddHHmm؛ خالی یعنی بدون محدودیت',
-        'tm_intro': 'زمان ارسال خود پیام ملاک است: رسانه\u200cهای بیرون از بازه محو نمی\u200cشوند و محوشده\u200cها باز می\u200cشوند. «چند سال / ماه اخیر» با تقویم و منطقهٔ زمانی کلاینت حساب می\u200cشود؛ پایان بازهٔ دقیق همان دقیقه را هم شامل می\u200cشود.',
-        'sm_off': 'خاموش',
-        'sm_on': 'روشن',
-        'sm_sep': '·',
-        'ss_all': 'همهٔ فرستنده\u200cها',
-        'ss_none': 'بدون فرستنده',
-        'ss_peer': 'دیگران',
-        'ss_own': 'من',
-        'ss_noncontacts': 'غیرمخاطبان',
-        'ss_contacts': 'مخاطبان',
-        'tz_any': 'بدون محدودیت',
-        'tz_y': '{n} سال اخیر',
-        'tz_m': '{n} ماه اخیر',
-        'tz_d': '{n} روز اخیر',
-        'tz_h': '{n} ساعت اخیر',
-        'tz_ex': '{a} ~ {b}',
-        'err_title': 'ذخیره نشد',
-        'err_int': 'یک عدد صحیح از {lo} تا {hi} با ارقام لاتین (0-9) وارد کنید. مقدار قبلی حفظ شد: {old}',
-        'err_dt': '۱۲ رقم لاتین yyyyMMddHHmm وارد کنید (مثلاً 202612071530) یا خالی بگذارید. مقدار قبلی حفظ شد: {old}',
-        'err_order': 'زمان شروع نمی\u200cتواند بعد از پایان باشد. مقدار قبلی حفظ شد: {old}',
-        'ok': 'باشه',
-    },
-}
-for _l, _d in _T13.items():
-    _T[_l].update(_d)
-del _l, _d
-
-
-# 0.1.4：聊天 ⋮ 菜单「视觉隐私状态」弹窗 +「点按全部开启」不含「我发出」的文字，合并进 _T（同名键覆盖旧文字）
-_T14 = {
-    'zh': {
-        'sc_tap': '点按全部开启（不含「我发出」，不改时间范围）',
-        'menu_status': '视觉隐私状态',
-        'vs_title': '视觉隐私状态',
-        'st_type': '对话类型',
-        'dt_saved': '收藏夹',
-        'dt_contact': '私聊（联系人）',
-        'dt_noncontact': '私聊（非联系人）',
-        'dt_secret': '私密聊天',
-        'dt_bot': '机器人',
-        'dt_group': '群组',
-        'dt_channel': '频道',
-        'dt_unknown': '未知（对话信息还没加载）',
-        'st_master': '总开关',
-        'v_on': '开',
-        'v_off': '关',
-        'st_thistype': '本类型',
-        'st_snd': '发送者',
-        'v_none': '无',
-        'st_time': '时间范围',
-        'tr_any': '不限',
-        'tr_y': '最近 {n} 年',
-        'tr_m': '最近 {n} 个月',
-        'tr_d': '最近 {n} 天',
-        'tr_h': '最近 {n} 小时',
-        'tr_ex': '{a} 至 {b}',
-        'tr_from': '{a} 之后',
-        'tr_to': '{b} 之前',
-        'st_exc': '例外',
-        'ex_none': '无',
-        'ex_dialog': '本对话是指定例外，不打码',
-        'ex_fwd': '按转发来源放行 {n} 个来源',
-        'st_cur': '当前',
-        'cur_n': '已遮住本对话 {n} 条',
-        'st_tmp': '临时全部显示',
-        'tmp_off': '未开启',
-        'tmp_on': '剩余 {m} 分钟',
-        'st_res': '插件',
-        'res_yes': '会遮住新媒体',
-        'res_part': '会遮住新媒体（只限：{s}）',
-        'res_no': '不会遮住（{r}）',
-        'r_disabled': '总开关已关闭',
-        'r_unknown': '认不出这个对话',
-        'r_type': '本类型已关闭',
-        'r_snd': '本对话的发送者都没有开启',
-        'r_exc': '本对话是例外',
-        'r_show': '正在临时全部显示',
-        'r_tend': '时间范围已结束',
-        'r_tstart': '时间范围还没开始',
-        'b_enable': '开启插件',
-        'b_type': '开启本类型',
-        'b_snd_peer': '开启对方发出',
-        'b_snd_noncontacts': '开启非联系人发来',
-        'b_snd_contacts': '开启联系人发来',
-        'b_unexc': '移除例外',
-        'b_show': '暂时全部显示',
-        'b_unshow': '结束全部显示',
-        'b_close': '关闭',
-        'done_enable': '已开启视觉隐私保护',
-        'done_on': '已开启：{x}',
-        'done_unexc': '已移除这个对话的例外',
-    },
-    'ru': {
-        'sc_tap': 'Нажмите, чтобы включить всё (кроме «Мои сообщения»; период не меняется)',
-        'menu_status': 'Статус визуальной приватности',
-        'vs_title': 'Статус визуальной приватности',
-        'st_type': 'Тип чата',
-        'dt_saved': 'Избранное',
-        'dt_contact': 'Личный чат (контакт)',
-        'dt_noncontact': 'Личный чат (не контакт)',
-        'dt_secret': 'Секретный чат',
-        'dt_bot': 'Бот',
-        'dt_group': 'Группа',
-        'dt_channel': 'Канал',
-        'dt_unknown': 'Неизвестно (данные чата ещё не загружены)',
-        'st_master': 'Главный переключатель',
-        'v_on': 'вкл',
-        'v_off': 'выкл',
-        'st_thistype': 'Этот тип',
-        'st_snd': 'Отправители',
-        'v_none': 'нет',
-        'st_time': 'Период',
-        'tr_any': 'без ограничений',
-        'tr_y': 'последние {n} г.',
-        'tr_m': 'последние {n} мес.',
-        'tr_d': 'последние {n} дн.',
-        'tr_h': 'последние {n} ч',
-        'tr_ex': 'с {a} по {b}',
-        'tr_from': 'после {a}',
-        'tr_to': 'до {b}',
-        'st_exc': 'Исключения',
-        'ex_none': 'нет',
-        'ex_dialog': 'этот чат — исключение, медиа не скрываются',
-        'ex_fwd': 'пропускаются пересылки из источников: {n}',
-        'st_cur': 'Сейчас',
-        'cur_n': 'скрыто в этом чате: {n}',
-        'st_tmp': 'Временно показать всё',
-        'tmp_off': 'не включено',
-        'tmp_on': 'осталось {m} мин',
-        'st_res': 'Плагин',
-        'res_yes': 'будет скрывать новые медиа',
-        'res_part': 'будет скрывать новые медиа (только: {s})',
-        'res_no': 'не будет скрывать ({r})',
-        'r_disabled': 'главный переключатель выключен',
-        'r_unknown': 'чат не распознан',
-        'r_type': 'этот тип выключен',
-        'r_snd': 'для этого чата не выбран ни один отправитель',
-        'r_exc': 'этот чат — исключение',
-        'r_show': 'сейчас временно показано всё',
-        'r_tend': 'период уже закончился',
-        'r_tstart': 'период ещё не начался',
-        'b_enable': 'Включить плагин',
-        'b_type': 'Включить этот тип',
-        'b_snd_peer': 'Включить «От собеседников»',
-        'b_snd_noncontacts': 'Включить «От не контактов»',
-        'b_snd_contacts': 'Включить «От контактов»',
-        'b_unexc': 'Убрать исключение',
-        'b_show': 'Временно показать всё',
-        'b_unshow': 'Закончить показ',
-        'b_close': 'Закрыть',
-        'done_enable': 'Визуальная приватность включена',
-        'done_on': 'Включено: {x}',
-        'done_unexc': 'Исключение для этого чата убрано',
-    },
-    'en': {
-        'sc_tap': 'Tap to turn everything on (except "Sent by me"; time ranges stay as they are)',
-        'menu_status': 'Visual privacy status',
-        'vs_title': 'Visual privacy status',
-        'st_type': 'Chat type',
-        'dt_saved': 'Saved Messages',
-        'dt_contact': 'Private chat (contact)',
-        'dt_noncontact': 'Private chat (non-contact)',
-        'dt_secret': 'Secret chat',
-        'dt_bot': 'Bot',
-        'dt_group': 'Group',
-        'dt_channel': 'Channel',
-        'dt_unknown': 'Unknown (chat info not loaded yet)',
-        'st_master': 'Main switch',
-        'v_on': 'On',
-        'v_off': 'Off',
-        'st_thistype': 'This type',
-        'st_snd': 'Senders',
-        'v_none': 'None',
-        'st_time': 'Time range',
-        'tr_any': 'Any time',
-        'tr_y': 'Last {n} year(s)',
-        'tr_m': 'Last {n} month(s)',
-        'tr_d': 'Last {n} day(s)',
-        'tr_h': 'Last {n} hour(s)',
-        'tr_ex': '{a} to {b}',
-        'tr_from': 'After {a}',
-        'tr_to': 'Before {b}',
-        'st_exc': 'Exceptions',
-        'ex_none': 'None',
-        'ex_dialog': 'This chat is an exception (not blurred)',
-        'ex_fwd': 'Forwards from {n} source(s) are not blurred',
-        'st_cur': 'Now',
-        'cur_n': '{n} blurred in this chat',
-        'st_tmp': 'Show all for now',
-        'tmp_off': 'Off',
-        'tmp_on': '{m} min left',
-        'st_res': 'Plugin',
-        'res_yes': 'Will blur new media',
-        'res_part': 'Will blur new media (only: {s})',
-        'res_no': 'Will not blur ({r})',
-        'r_disabled': 'main switch is off',
-        'r_unknown': 'chat not recognised',
-        'r_type': 'this type is off',
-        'r_snd': 'no sender is on for this chat',
-        'r_exc': 'this chat is an exception',
-        'r_show': 'showing all for now',
-        'r_tend': 'the time range has ended',
-        'r_tstart': 'the time range has not started yet',
-        'b_enable': 'Turn plugin on',
-        'b_type': 'Turn this type on',
-        'b_snd_peer': 'Turn on "Sent by others"',
-        'b_snd_noncontacts': 'Turn on "From non-contacts"',
-        'b_snd_contacts': 'Turn on "From contacts"',
-        'b_unexc': 'Remove exception',
-        'b_show': 'Show all for now',
-        'b_unshow': 'Stop showing all',
-        'b_close': 'Close',
-        'done_enable': 'Visual privacy turned on',
-        'done_on': 'Turned on: {x}',
-        'done_unexc': 'Exception removed for this chat',
-    },
-    'fa': {
-        'sc_tap': 'برای روشن کردن همه بزنید (به\u200cجز «ارسال\u200cشده توسط من»؛ بازهٔ زمانی تغییر نمی\u200cکند)',
-        'menu_status': 'وضعیت حریم خصوصی تصویری',
-        'vs_title': 'وضعیت حریم خصوصی تصویری',
-        'st_type': 'نوع گفتگو',
-        'dt_saved': 'پیام\u200cهای ذخیره\u200cشده',
-        'dt_contact': 'گفتگوی خصوصی (مخاطب)',
-        'dt_noncontact': 'گفتگوی خصوصی (غیرمخاطب)',
-        'dt_secret': 'گفتگوی محرمانه',
-        'dt_bot': 'ربات',
-        'dt_group': 'گروه',
-        'dt_channel': 'کانال',
-        'dt_unknown': 'نامشخص (اطلاعات گفتگو هنوز بارگیری نشده)',
-        'st_master': 'کلید اصلی',
-        'v_on': 'روشن',
-        'v_off': 'خاموش',
-        'st_thistype': 'این نوع',
-        'st_snd': 'فرستنده\u200cها',
-        'v_none': 'هیچ',
-        'st_time': 'بازهٔ زمانی',
-        'tr_any': 'بدون محدودیت',
-        'tr_y': '{n} سال اخیر',
-        'tr_m': '{n} ماه اخیر',
-        'tr_d': '{n} روز اخیر',
-        'tr_h': '{n} ساعت اخیر',
-        'tr_ex': 'از {a} تا {b}',
-        'tr_from': 'پس از {a}',
-        'tr_to': 'پیش از {b}',
-        'st_exc': 'استثناها',
-        'ex_none': 'هیچ',
-        'ex_dialog': 'این گفتگو استثناست (محو نمی\u200cشود)',
-        'ex_fwd': 'بازارسال از {n} منبع محو نمی\u200cشود',
-        'st_cur': 'اکنون',
-        'cur_n': '{n} مورد در این گفتگو محو شده',
-        'st_tmp': 'فعلاً همه را نشان بده',
-        'tmp_off': 'خاموش',
-        'tmp_on': '{m} دقیقه مانده',
-        'st_res': 'افزونه',
-        'res_yes': 'رسانه\u200cهای جدید را محو می\u200cکند',
-        'res_part': 'رسانه\u200cهای جدید را محو می\u200cکند (فقط: {s})',
-        'res_no': 'محو نمی\u200cکند ({r})',
-        'r_disabled': 'کلید اصلی خاموش است',
-        'r_unknown': 'گفتگو شناسایی نشد',
-        'r_type': 'این نوع خاموش است',
-        'r_snd': 'هیچ فرستنده\u200cای برای این گفتگو روشن نیست',
-        'r_exc': 'این گفتگو استثناست',
-        'r_show': 'فعلاً همه نشان داده می\u200cشود',
-        'r_tend': 'بازهٔ زمانی تمام شده',
-        'r_tstart': 'بازهٔ زمانی هنوز شروع نشده',
-        'b_enable': 'روشن کردن افزونه',
-        'b_type': 'روشن کردن این نوع',
-        'b_snd_peer': 'روشن کردن «ارسال طرف مقابل»',
-        'b_snd_noncontacts': 'روشن کردن «از غیرمخاطبان»',
-        'b_snd_contacts': 'روشن کردن «از مخاطبان»',
-        'b_unexc': 'حذف استثنا',
-        'b_show': 'فعلاً همه را نشان بده',
-        'b_unshow': 'پایان نمایش همه',
-        'b_close': 'بستن',
-        'done_enable': 'حریم خصوصی تصویری روشن شد',
-        'done_on': 'روشن شد: {x}',
-        'done_unexc': 'استثنای این گفتگو حذف شد',
-    },
-}
-for _l, _d in _T14.items():
-    _T[_l].update(_d)
-del _l, _d
-
-_T15 = {
-    'zh': {'badge_on': '显示小锁标记', 'badge_on_sub': '在插件遮住的媒体右上角显示一个小锁；发送者自己加的剧透不显示'},
-    'ru': {'badge_on': 'Показывать значок замка', 'badge_on_sub': 'Маленький замок в углу медиа, скрытых плагином; не для спойлеров отправителя'},
-    'en': {'badge_on': 'Show lock badge', 'badge_on_sub': "A small lock in the corner of media the plugin has blurred; not on the sender's own spoilers"},
-    'fa': {'badge_on': 'نمایش نشان قفل', 'badge_on_sub': 'یک قفل کوچک در گوشهٔ رسانه‌هایی که افزونه پوشانده؛ نه روی اسپویلرهای خود فرستنده'},
-}
-for _l, _d in _T15.items():
-    _T[_l].update(_d)
-del _l, _d
-
-# 记录里的日期：月份名（界面语言），索引 1-12
-_MONTHS = {
-    'ru': ("", "янв.", "февр.", "мар.", "апр.", "мая", "июн.", "июл.", "авг.", "сент.", "окт.", "нояб.", "дек."),
-    'en': ("", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"),
-    'fa': ("", "ژانویه", "فوریه", "مارس", "آوریل", "مه", "ژوئن", "ژوئیه", "اوت", "سپتامبر", "اکتبر", "نوامبر", "دسامبر"),
+    'h_general': '通用',
+    'h_blur': '打码',
+    'h_adv': '高级',
+    'exc': '例外',
+    'exc_none': '未设置',
+    'exc_sum': '{n} 个对话 · {m} 个转发来源',
+    'exc_intro': '例外里的对话不打码，适合信任的人、群组、频道和机器人。收藏夹另外按「转发自哪里」放行。',
+    'h_exc_dlg': '指定对话',
+    'h_exc_saved': '收藏夹',
+    'cat_sub': '已设 {n} 个',
+    'cat_sub_private': '含私密聊天 · 已设 {n} 个',
+    'exc_src': '按转发来源',
+    'exc_src_sub': '已设 {n} 个 · 收藏夹里出现过 {m} 个来源',
+    'src_intro': '收藏夹里的照片、视频、GIF，如果转发自这里打开的来源，就不打码。列表来自插件处理收藏夹媒体时记下的转发来源。',
+    'src_none': '还没有记下转发来源。打开收藏夹看看带媒体的转发消息，来源就会出现在这里。',
+    'src_unknown': '未知来源（{id}）',
+    'search': '搜索',
+    'search_sub': '点按输入名称、@用户名或 id',
+    'search_cur': '当前：{q}',
+    'search_clr': '清除搜索（{n} 个结果）',
+    'h_sel': '已设为例外（{n}）',
+    'h_all': '全部（{n}）',
+    'h_found': '搜索结果（{n}）',
+    'list_more': '只显示前 {n} 个，用搜索可以找到其余的。',
+    'list_none': '没有找到',
+    'idx_loading': '正在读取对话列表，稍后自动刷新',
+    't_secret': '私密聊天',
+    'clr_exc': '清除全部例外（{n}）',
+    'clr_exc_done': '已清除全部例外',
+    'tip_exc': '可把信任的对话设为例外，不打码',
+    'enabled': '自动打码',
+    'enabled_sub': '把生效范围内的照片、视频、GIF 显示为剧透遮罩，点按即可查看。只改本机显示，不改消息本身',
+    'scope': '生效范围',
+    'scope_intro': '每类对话单独设置：是否打码、按发送者、按消息时间。贴纸、网页预览、圆形视频、阅后即焚不处理。',
+    'scope_none': '未选择任何类型（不会打码）',
+    'scope_sep': '、',
+    'sc_part': '部分开启 {n}/{m}',
+    'saved': '收藏夹',
+    'private': '私聊',
+    'sc_noncontacts': '非联系人发来',
+    'sc_contacts': '联系人发来',
+    'sc_own': '我发出',
+    'secret': '私密聊天',
+    'groups': '群组',
+    'channels': '频道',
+    'bots': '机器人',
+    'use_hooks': '使用 Hook（推荐）',
+    'use_hooks_sub': '在消息显示之前打码，不会闪现；编辑或重发插件打过码的消息前自动还原，遮罩不会被保存或发出。关闭后改用回退模式：消息加载后再打码，可能先闪现一下原图；编辑或重发插件打过码的媒体时，遮罩可能被一起保存进本地或发出',
+    'recover': '重新遮住已点开的剧透',
+    'recover_sub': '发送者本来就加了剧透、你已经点开的媒体，再次显示时重新遮住（每条只遮一次，再点开就不再遮）',
+    'tip_ssd': '剧透遮罩被客户端设置关掉了',
+    'tip_ssd_sub': '检测到客户端开启了「直接显示剧透媒体」一类的设置，遮罩不会显示，本插件现在无效。请在客户端设置里关闭它',
+    'tip_fb': 'Hook 出错，本次已改用回退模式',
+    'tip_fb_sub': '可能先闪现原图，编辑、重发不受保护。重启客户端或重新打开「使用 Hook」会再试一次；详情见开发者日志',
+    'menu_show_all': '本次显示全部',
+    'show_all_on': '本对话本次不打码，离开对话或 10 分钟后恢复',
+    'show_all_off': '已恢复打码',
+    'show_all_disabled': '视觉隐私保护的自动打码没有开启',
+    'h_log': '开发者日志',
+    'log_on': '记录开发者日志',
+    'log_on_sub': '关闭后不再写入任何日志，已有日志保留',
+    'log_view': '查看开发者日志',
+    'log_count': '{n} 条 · 英文',
+    'log_copy': '复制完整报告',
+    'log_copy_sub': '含环境、设置和全部日志，发给开发者用',
+    'log_clear': '清空全部日志',
+    'log_copied': '完整报告已复制',
+    'log_cleared': '已清空全部日志',
+    'log_empty': '暂无日志',
+    'log_off_note': '日志记录已关闭',
+    'log_line_copied': '这一行已复制',
+    'log_tip': '显示最近 {n} 条，最新的在最上面。点按可查看全部分支并复制。',
+    'log_recent': '最近日志',
+    'lvl_all': '共 {n} 条 · 报错 {e} · 警告 {w}',
+    'h_log_entry': '日志详情',
+    'copy': '复制',
+    'rec_on': '记录打码',
+    'rec_on_sub': '记录被遮住消息的类型、发送者和时间，不记内容。关闭后不再记录，已有记录保留',
+    'rec': '记录',
+    'rec_sum': '{n} 个对话 · 共 {m} 条',
+    'rec_intro': '插件第一次给一条照片、视频或 GIF 打码时，在它所在的对话下记一条：记录被遮住消息的类型、发送者和时间，不记内容；同一条消息只记一次。',
+    'rec_head': '对话（{n}）',
+    'rec_empty': '暂无记录',
+    'rec_off_note': '「记录打码」已关闭，不再计数，下面是已有记录',
+    'rec_row': '{type} · {n} 条 · {time}',
+    'rec_more': '只显示最近 {n} 个对话',
+    'rec_tip': '点按查看这个对话里被遮住的消息，长按可删除这一条记录',
+    'rec_clear': '删除全部记录（{n}）',
+    'rec_cleared': '已删除全部记录',
+    'rec_deleted': '已删除这条记录',
+    'rec_unknown': '未知对话（{id}）',
+    'rec_open': '打开对话',
+    'rec_del': '删除这条记录',
+    'rec_detail': '{type} · 共 {n} 条\n首次：{first}\n最近：{last}',
+    'rt_saved': '收藏夹',
+    'rt_private': '私聊',
+    'rt_secret': '私密聊天',
+    'rt_group': '群组',
+    'rt_channel': '频道',
+    'rt_bot': '机器人',
+    'd_today': '今天 {hm}',
+    'd_md': '{m}月{d}日 {hm}',
+    'd_ymd': '{y}年{m}月{d}日',
+    'rd_msg_deleted': '已删除这一条明细',
+    'rd_gone': '这个对话已没有记录',
+    'rd_del': '删除这个对话的记录',
+    'rd_tip': '点按跳到这条消息，长按删除这一条明细',
+    'rd_none': '没有明细',
+    'rd_early': '早期记录无明细（{n} 条）',
+    'st_off': '已撤销',
+    'st_on': '仍遮住',
+    'rd_sub': '{date} · 遮住于 {ts}',
+    'rd_head': '被遮住的消息（{n}）',
+    'k_gif': 'GIF',
+    'k_video': '视频',
+    'k_photo': '照片',
+    'exp': '导出设置',
+    'exp_sub': '把全部设置复制为 JSON 到剪贴板',
+    'imp': '导入设置',
+    'imp_sub': '从剪贴板读取 JSON，校验通过后弹窗确认',
+    'exp_done': '设置已导出到剪贴板（{n} 项）',
+    'imp_title': '导入设置',
+    'imp_ask': '剪贴板里有 {n} 项设置，导入后会覆盖当前设置（例外列表也会被替换）。确定导入？',
+    'imp_ok': '导入',
+    'imp_cancel': '取消',
+    'imp_done': '已导入 {n} 项设置',
+    'imp_bad_title': '无法导入',
+    'imp_bad': '剪贴板内容不是有效的设置 JSON，未做任何更改。请先在原设备导出，再复制完整的 JSON。',
+    'footer': '反馈问题时，打开查看开发者日志，复制完整报告发给开发者即可。',
+    'sc_alloff': '全部关闭 0/{m}',
+    'sc_tap': '点按全部开启（不含「我发出」，不改时间范围）',
+    'tp_on': '对这类对话打码',
+    'tp_on_sub': '关闭后这类对话里的媒体都不打码',
+    'h_sender': '发送者',
+    'snd_peer': '对方发出',
+    'snd_own': '我发出',
+    'h_time': '时间范围',
+    'tm_mode': '按消息时间',
+    'tm_0': '不限',
+    'tm_1': '最近几年',
+    'tm_2': '最近几月',
+    'tm_3': '最近几天',
+    'tm_4': '最近几小时',
+    'tm_5': '精确范围',
+    'tm_n_y': '年数',
+    'tm_n_m': '月数',
+    'tm_n_d': '天数',
+    'tm_n_h': '小时数',
+    'tm_n_sub': '{lo}–{hi} 的半角整数',
+    'tm_from': '开始时间',
+    'tm_to': '结束时间',
+    'tm_dt_sub': '12 位半角数字 yyyyMMddHHmm，留空表示不限',
+    'tm_intro': '按消息自己的发送时间判断，范围外的不打码，已经打过码的会撤销。「最近几年 / 几月」按日历往回推，时区跟随客户端；精确范围的结束时间包含那一分钟。',
+    'sm_off': '关',
+    'sm_on': '开',
+    'sm_sep': '·',
+    'ss_all': '全部发送者',
+    'ss_none': '无发送者',
+    'ss_peer': '对方',
+    'ss_own': '我',
+    'ss_noncontacts': '非联系人',
+    'ss_contacts': '联系人',
+    'tz_any': '不限',
+    'tz_y': '{n} 年内',
+    'tz_m': '{n} 个月内',
+    'tz_d': '{n} 天内',
+    'tz_h': '{n} 小时内',
+    'tz_ex': '{a} ~ {b}',
+    'err_title': '无法保存',
+    'err_int': '请输入 {lo}–{hi} 的半角整数（0-9）。已保留原值：{old}',
+    'err_dt': '请输入 12 位半角数字 yyyyMMddHHmm（例如 202612071530），或留空表示不限。已保留原值：{old}',
+    'err_order': '开始时间不能晚于结束时间。已保留原值：{old}',
+    'ok': '好',
+    'menu_status': '视觉隐私状态',
+    'vs_title': '视觉隐私状态',
+    'st_type': '对话类型',
+    'dt_saved': '收藏夹',
+    'dt_contact': '私聊（联系人）',
+    'dt_noncontact': '私聊（非联系人）',
+    'dt_secret': '私密聊天',
+    'dt_bot': '机器人',
+    'dt_group': '群组',
+    'dt_channel': '频道',
+    'dt_unknown': '未知（对话信息还没加载）',
+    'st_master': '总开关',
+    'v_on': '开',
+    'v_off': '关',
+    'st_thistype': '本类型',
+    'st_snd': '发送者',
+    'v_none': '无',
+    'st_time': '时间范围',
+    'tr_any': '不限',
+    'tr_y': '最近 {n} 年',
+    'tr_m': '最近 {n} 个月',
+    'tr_d': '最近 {n} 天',
+    'tr_h': '最近 {n} 小时',
+    'tr_ex': '{a} 至 {b}',
+    'tr_from': '{a} 之后',
+    'tr_to': '{b} 之前',
+    'st_exc': '例外',
+    'ex_none': '无',
+    'ex_dialog': '本对话是指定例外，不打码',
+    'ex_fwd': '按转发来源放行 {n} 个来源',
+    'st_cur': '当前',
+    'cur_n': '已遮住本对话 {n} 条',
+    'st_tmp': '临时全部显示',
+    'tmp_off': '未开启',
+    'tmp_on': '剩余 {m} 分钟',
+    'st_res': '插件',
+    'res_yes': '会遮住新媒体',
+    'res_part': '会遮住新媒体（只限：{s}）',
+    'res_no': '不会遮住（{r}）',
+    'r_disabled': '总开关已关闭',
+    'r_unknown': '认不出这个对话',
+    'r_type': '本类型已关闭',
+    'r_snd': '本对话的发送者都没有开启',
+    'r_exc': '本对话是例外',
+    'r_show': '正在临时全部显示',
+    'r_tend': '时间范围已结束',
+    'r_tstart': '时间范围还没开始',
+    'b_enable': '开启插件',
+    'b_type': '开启本类型',
+    'b_snd_peer': '开启对方发出',
+    'b_snd_noncontacts': '开启非联系人发来',
+    'b_snd_contacts': '开启联系人发来',
+    'b_unexc': '移除例外',
+    'b_show': '暂时全部显示',
+    'b_unshow': '结束全部显示',
+    'b_close': '关闭',
+    'done_enable': '已开启视觉隐私保护',
+    'done_on': '已开启：{x}',
+    'done_unexc': '已移除这个对话的例外',
+    'badge_on': '显示小锁标记',
+    'badge_on_sub': '在插件遮住的媒体右上角显示一个小锁；发送者自己加的剧透不显示',
 }
 
 
@@ -1462,8 +740,6 @@ class VisualPrivacyPlugin(BasePlugin):
     def set_setting(self, key, value, reload_settings=False):
         self._memo = None
         self._cfg_reset()
-        if key == "ui_lang":
-            self._ui_lang = None
         return super().set_setting(key, value, reload_settings)
 
     # 热路径（每次 cell 绑定）读的开关放进内存缓存：插件自己写设置、开关回调、范围变化时清空，最多 5 秒过期
@@ -1487,7 +763,6 @@ class VisualPrivacyPlugin(BasePlugin):
         self._t0 = time.time()
         self._memo = None
         self._memo_until = 0.0
-        self._ui_lang = None
         self._cc = None
         self._exteraless = hasattr(self, "_exteraless_bridge_available")
         self._lock = threading.RLock()          # 标记表：Hook 回调（UI 线程 / 发送线程）和设置回调都会动
@@ -1553,7 +828,6 @@ class VisualPrivacyPlugin(BasePlugin):
         self._q_dirty = set()                   # Nagram XF 的 Input 自己写了设置：清搜索时一并抹掉
         self._tip_keep = None                   # 例外建议：从无到有时所在的设置页 fragment，页面还开着时先不撤
         restored = len(self._logs)
-        self._lang_last = self._lang()          # [SET] 日志里界面语言的旧值
         self._log("INFO", "=" * 20 + " session start " + "=" * 20)
         self._log("INFO", f"plugin loaded id={__id__} v{__version__} {self._env()}")
         self._tb = {}                           # 类型 -> (过期时间, 时间界限)：每分钟最多算一次
@@ -1639,22 +913,12 @@ class VisualPrivacyPlugin(BasePlugin):
     def _on(self):
         return bool(self._cfg("enabled", True))
 
-    def _lang(self):
-        if self._ui_lang is None:
-            try:
-                i = int(self.get_setting("ui_lang", 0))
-            except Exception:
-                i = 0
-            self._ui_lang = _LANG_CODES[i] if 0 <= i < len(_LANG_CODES) else "zh"
-        return self._ui_lang
-
     def _t(self, key, **kw):
-        s = _T.get(self._lang(), _T["zh"]).get(key) or _T["zh"].get(key, key)
+        s = _T.get(key, key)
         return s.format(**kw) if kw else s
 
     def _settings_snapshot(self):
-        keys = (("enabled", True), ("rec_on", True), ("use_hooks", True), ("recover_revealed", False), ("badge_on", True),
-                ("ui_lang", 0))
+        keys = (("enabled", True), ("rec_on", True), ("use_hooks", True), ("recover_revealed", False), ("badge_on", True))
         return (" ".join(f"{k}={self.get_setting(k, d)}" for k, d in keys) + f" scope={self._scope_snap()}"
                 f" exc_dialogs={len(self._vex)} exc_forward={len(self._vfw)} saved_sources={len(self._fsrc)}"
                 f" records={len(self._rec)}")
@@ -1882,7 +1146,7 @@ class VisualPrivacyPlugin(BasePlugin):
             lbl = self._scope_lbl(t)
             if ex:
                 inner = (" " + self._t("sm_sep") + " ").join(ex)
-                lbl += ("（%s）" if sep == "、" else " (%s)") % inner
+                lbl += "（%s）" % inner
             out.append(lbl)
         return sep.join(out) or self._t("scope_none")
 
@@ -3747,14 +3011,12 @@ class VisualPrivacyPlugin(BasePlugin):
         return self._t("rec_sum", n=n, m=m)
 
     def _fmt_ts(self, ts):
-        """按界面语言格式化：今天只显示时间，今年显示月日 + 时间，更早显示年月日。"""
+        """今天只显示时间，今年显示月日 + 时间，更早显示年月日。"""
         if not ts:
             return "-"
         lt, now = time.localtime(ts), time.localtime(time.time())
         hm = time.strftime("%H:%M", lt)
-        lang = self._lang()
-        mon = _MONTHS.get(lang, _MONTHS["en"])[lt.tm_mon] if lang != "zh" else ""
-        kw = dict(hm=hm, y=lt.tm_year, m=lt.tm_mon, d=lt.tm_mday, mon=mon)
+        kw = dict(hm=hm, y=lt.tm_year, m=lt.tm_mon, d=lt.tm_mday)
         if (lt.tm_year, lt.tm_yday) == (now.tm_year, now.tm_yday):
             return self._t("d_today", **kw)
         return self._t("d_md" if lt.tm_year == now.tm_year else "d_ymd", **kw)
@@ -3989,16 +3251,169 @@ class VisualPrivacyPlugin(BasePlugin):
 
     # ============================================================ settings change callbacks
 
-    def _on_lang_change(self, value=None, *args):
+    # ============================================================ 设置导出 / 导入（剪贴板 JSON，0.1.8）
+    # 导出全部设置：总开关类 + 生效范围开关 + 时间范围 + 例外列表（vex / vfw）。
+    # 不导出：开发者日志、打码记录、标记 key、匿名盐、搜索词、界面刷新计数。
+    # 导入先全量校验（结构 / 类型 / 范围），任一项非法整包拒绝、不改任何设置；合法弹窗确认后才应用。
+    # 日志只记数量与结果，不记 JSON 内容。
+
+    _EXP_BOOL = (("enabled", True), ("rec_on", True), ("recover_revealed", False),
+                 ("badge_on", True), ("use_hooks", True), ("dev_log", True))
+    _EXP_MAX = 4_000_000          # 剪贴板 JSON 字符上限（例外上限 5000×2 条时仍够用）
+
+    def _export_settings(self):
+        s = {}
+        for k, d in self._EXP_BOOL:
+            s[k] = bool(self.get_setting(k, d))
+        for k, d in self._scope_switch_keys():
+            s[k] = bool(self.get_setting(k, d))
+        for t in self._SCOPE_ROWS:
+            s[self._vt_key(t, "mode")] = self._tm_mode(t)
+            for u in self._TM_DEF:
+                s[self._vt_key(t, u)] = self._tm_val(t, u)
+        s[_EXC_KEY] = {k: dict(v) for k, v in self._vex.items()}
+        s[_FWD_KEY] = {k: dict(v) for k, v in self._vfw.items()}
+        return s
+
+    def _on_export(self, *args):
         try:
-            v = int(value) if value is not None else int(self.get_setting("ui_lang", 0))
+            s = self._export_settings()
+            copy_to_clipboard(json.dumps({"plugin": __id__, "version": __version__, "settings": s},
+                                         ensure_ascii=False, sort_keys=True))
+            self._log("INFO", f"settings export ok keys={len(s)} exc={len(s[_EXC_KEY])}+{len(s[_FWD_KEY])}", mod="SET")
+            self._bulletin(self._t("exp_done", n=len(s)))
+        except Exception as e:
+            self._err("settings_export", e, mod="SET")
+            self._bulletin(self._t("imp_bad_title"))
+
+    def _clipboard_text(self):
+        """读剪贴板纯文本（SDK 只有 copy_to_clipboard 写入，没有读取 helper）：
+        同 exteraless android_utils.copy_to_clipboard 的路径取系统剪贴板服务，只读不写。读不到返回 ''。"""
+        try:
+            ctx = jclass("org.telegram.messenger.ApplicationLoader").applicationContext
+            clip = ctx.getSystemService("clipboard").getPrimaryClip()
+            if clip is None or int(clip.getItemCount()) < 1:
+                return ""
+            item = clip.getItemAt(0)
+            text = item.getText()
+            if text is None:
+                text = item.coerceToText(ctx)
+            return str(text) if text is not None else ""
         except Exception:
-            v = 0
-        old = getattr(self, "_lang_last", None) or "?"
-        self.set_setting("ui_lang", v, reload_settings=True)
-        self._refresh_menu()
-        self._lang_last = self._lang()
-        self._set_log("ui_lang", old, _LANG_CODES[v] if 0 <= v < len(_LANG_CODES) else v)
+            return ""
+
+    def _validate_import(self, raw):
+        """剪贴板文本 -> (规范化后的 settings dict, None) 或 (None, 拒绝原因代码)。
+        未知键、类型不对、超出范围、时间起止倒置、例外条目不合规：整包拒绝。缺项允许，只应用给出的项。"""
+        if not isinstance(raw, str) or not raw.strip() or len(raw) > self._EXP_MAX:
+            return None, "empty_or_too_large"
+        try:
+            data = json.loads(raw)
+        except Exception:
+            return None, "not_json"
+        if not isinstance(data, dict) or data.get("plugin") != __id__ or not isinstance(data.get("settings"), dict):
+            return None, "bad_envelope"
+        s = data["settings"]
+        if not s:
+            return None, "empty_settings"
+        bool_keys = {k for k, _d in self._EXP_BOOL} | {k for k, _d in self._scope_switch_keys()}
+        vt_keys = {self._vt_key(t, u) for t in self._SCOPE_ROWS for u in ("mode",) + tuple(self._TM_DEF)}
+        if set(s) - bool_keys - vt_keys - {_EXC_KEY, _FWD_KEY}:
+            return None, "unknown_key"
+        out = {}
+        for k, v in s.items():
+            if k in bool_keys:
+                if type(v) is not bool:
+                    return None, "bad_bool"
+                out[k] = v
+            elif k.endswith("_mode"):
+                if type(v) is not int or not 0 <= v < len(self._TM_UNITS):
+                    return None, "bad_mode"
+                out[k] = v
+            elif k in vt_keys:
+                u = k.rsplit("_", 1)[1]
+                if not isinstance(v, str):
+                    return None, "bad_time_value"
+                ok, norm, _e = self._tm_check(u, v)
+                if not ok:
+                    return None, "bad_time_value"
+                out[k] = norm
+            else:   # vex / vfw
+                if not isinstance(v, dict) or len(v) > _EXC_LIMIT:
+                    return None, "bad_exceptions"
+                for ek, x in v.items():
+                    if not (isinstance(x, dict) and set(x) <= {"title", "cat", "ts"}
+                            and isinstance(x.get("title", ""), str) and len(x.get("title", "")) <= _TITLE_CHARS
+                            and x.get("cat", "private") in _EXC_CATS + ("saved",)
+                            and type(x.get("ts", 0)) is int and x.get("ts", 0) >= 0):
+                        return None, "bad_exceptions"
+                clean, bad = _ld_exc(v)
+                if bad or len(clean) != len(v):
+                    return None, "bad_exceptions"
+                out[k] = clean
+        for t in self._SCOPE_ROWS:
+            a = out.get(self._vt_key(t, "from"), self._tm_val(t, "from"))
+            b = out.get(self._vt_key(t, "to"), self._tm_val(t, "to"))
+            if a and b and a > b:
+                return None, "time_order"
+        return out, None
+
+    def _on_import(self, *args):
+        try:
+            s, why = self._validate_import(self._clipboard_text())
+            if s is None:
+                self._log("WARN", f"settings import rejected reason={why}", mod="SET")
+                run_on_ui_thread(lambda: self._show_alert(self._t("imp_bad_title"), self._t("imp_bad"),
+                                                          [("pos", self._t("ok"), lambda: None)]))
+                return
+            n = len(s)
+            run_on_ui_thread(lambda: self._show_alert(
+                self._t("imp_title"), self._t("imp_ask", n=n),
+                [("pos", self._t("imp_ok"), lambda: self._apply_import(s)),
+                 ("neg", self._t("imp_cancel"),
+                  lambda: self._log("INFO", f"settings import cancelled keys={n}", mod="SET"))]))
+        except Exception as e:
+            self._err("settings_import", e, mod="SET")
+
+    def _apply_import(self, s):
+        try:
+            for k, v in s.items():
+                if k in (_EXC_KEY, _FWD_KEY):
+                    continue
+                self.set_setting(k, v)
+                if k.startswith("vt_"):
+                    t, u = k[3:].rsplit("_", 1)
+                    self._vt[(t, u)] = v
+            for key, attr, cat in ((_EXC_KEY, "_vex", "private"), (_FWD_KEY, "_vfw", "saved")):
+                if key not in s:
+                    continue
+                old = getattr(self, attr)
+                for k in old:
+                    if k not in s[key]:
+                        self.set_setting(self._exc_ckey(cat, k), False)
+                for k in s[key]:
+                    if k not in old:
+                        self.set_setting(self._exc_ckey(cat, k), True)
+                setattr(self, attr, {k: dict(v) for k, v in s[key].items()})
+                self.set_setting(key, {k: dict(v) for k, v in s[key].items()})
+            if s.get("use_hooks"):
+                self._hook_dead = False   # 同手动重新打开「使用 Hook」：再试一次
+                self._hook_fail = ""
+            if s.get("badge_on"):
+                self._bd_dead = False
+                if self._bd_state == "failed":
+                    self._bd_state = "off"
+            self._recov = {}
+            self._scope_cache = {}
+            self._tb = {}
+            self._cfg_reset()
+            self._log("INFO", f"settings import ok keys={len(s)} "
+                              f"exc={len(s.get(_EXC_KEY, ()))}+{len(s.get(_FWD_KEY, ()))}", mod="SET", force=True)
+            run_on_ui_thread(lambda: (self._apply_mode("import"), self._bd_apply("import"), self._reapply("import")))
+            self._ui_refresh("import")
+            self._bulletin(self._t("imp_done", n=len(s)))
+        except Exception as e:
+            self._err("settings_import_apply", e, mod="SET")
 
     def _set_log(self, key, old, new, extra="", force=False):
         """设置页操作的统一日志：[SET] 键名: 旧值 -> 新值（英文；不写对话名、搜索词，对话 id 由 _scrub 匿名化）。"""
@@ -4096,14 +3511,14 @@ class VisualPrivacyPlugin(BasePlugin):
         return out + [Divider()] if out else []
 
     def _build_settings(self):
-        """顺序：顶部提示 → 通用（界面语言） → 打码（总开关 → 记录打码 → 生效范围 → 例外 → 记录 → 重新遮住已点开的剧透 → 显示小锁标记）
+        """顺序：顶部提示 → 通用（导出 / 导入设置） → 打码（总开关 → 记录打码 → 生效范围 → 例外 → 记录 → 重新遮住已点开的剧透 → 显示小锁标记）
         → 高级（使用 Hook） → 开发者日志。"""
         t = self._t
         return [
             *self._tip_items(),
             Header(text=t("h_general")),
-            Selector(key="ui_lang", text=t("lang"), default=0, items=_LANGS, icon="msg_language",
-                     on_change=self._on_lang_change),
+            Text(text=t("exp"), subtext=t("exp_sub"), icon="msg_share", on_click=self._on_export),
+            Text(text=t("imp"), subtext=t("imp_sub"), icon="msg_download", on_click=self._on_import),
             Divider(),
             Header(text=t("h_blur")),
             Switch(key="enabled", text=t("enabled"), default=True, subtext=t("enabled_sub"), icon=_ICON_MAIN,

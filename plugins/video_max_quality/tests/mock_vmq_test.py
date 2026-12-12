@@ -40,6 +40,11 @@ cls={
 }
 java.jclass=lambda n: cls[n]
 au=types.ModuleType("android_utils"); au.copy_to_clipboard=lambda t: None; au.run_on_ui_thread=lambda f,d=0: None; sys.modules["android_utils"]=au
+cu=types.ModuleType("client_utils"); cu.get_last_fragment=lambda: None; sys.modules["client_utils"]=cu
+for _n in ("ui","ui.alert","ui.settings"):
+    _m=types.ModuleType(_n); sys.modules[_n]=_m
+sys.modules["ui.alert"].AlertDialogBuilder=object
+for _n in ("Divider","Header","Switch","Text"): setattr(sys.modules["ui.settings"],_n,lambda **k: types.SimpleNamespace(**k))
 hu=types.ModuleType("hook_utils"); hu.get_private_field=lambda o,n: getattr(o,n,None)
 def spf(o,n,v): setattr(o,n,v); return True
 hu.set_private_field=spf; sys.modules["hook_utils"]=hu
@@ -91,10 +96,10 @@ loading[0]=0; P._tick(); assert not WL["held"] and P._wl is None
 P._cb("wake")(False); assert not P._poll
 # settings & report
 it=P.create_settings(); pg=P._log_page(); rep=P._report()
-assert "拦截取消 1 次" in rep and "拦截降优先级 1 次" in rep, rep[:400]
+assert "cancel=1" in rep and "prio=1" in rep, rep[:400]
 P.on_plugin_unload()
 st["failprio"]=True; P2=m.VideoMaxQuality.__new__(m.VideoMaxQuality); P2.get_setting=P.get_setting; P2.set_setting=P.set_setting; P2.hook_method=P.hook_method; P2._method=P._method
-P2.on_plugin_load(); assert P2._hst["prio"] is False and "拦截降级✗" in P2._hook_line()
+P2.on_plugin_load(); assert P2._hst["prio"] is False and "降级✗" in P2._hook_line()
 print("PASS", len(it), len(pg)); print("\n".join(rep.split("\n")[:24]))
 up=NS(id=0,name="v.mp4",kind="doc")
 c1=NS(getMessageObject=lambda:NS(getId=lambda:-11),documentAttach=up,backgroundWidth=400,infoWidth=200,docTitleWidth=200,loadingProgressLayout=None)

@@ -1,5 +1,15 @@
 # 自动翻译 Auto Chat Translate Changelog
 
+## 1.9.11 · 2026-12-12 · 115.8 KB
+```text
+Feature: Settings backup (clipboard JSON export/import)
+ · Export all user settings (switches, both scope sets, DC exceptions, specific exceptions and still-translate lists) as JSON to the clipboard; runtime data and the anonymous-log salt are never exported
+ · Import validates structure, types and entries; invalid content is rejected as a whole, valid settings apply only after a confirmation dialog
+ · Export/import write English [SET] log lines recording only the item count and result
+Optimization: Interface is Chinese only
+ · Russian/English/Persian text tables and the language selector removed (__name__/__description__ stay bilingual, translation language handling unchanged); 149,989 B to 115,826 B
+```
+
 ## 1.9.10 · 2026-12-12 · 150.0 KB
 ```text
 Fix: Developer log INFO rows had no icon on exteraGram / AyuGram (msg_check missing there)
